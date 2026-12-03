@@ -1,0 +1,36 @@
+from dataclasses import dataclass
+from pathlib import Path
+
+LEGACY_BASE_REVISION = "9bbca17"
+LEGACY_RERANKER_REVISION = "8215cf0"
+
+# Table 18 của paper mGTE, MLDR nDCG@10.
+PAPER_NDCG10: dict[str, dict[str, float]] = {
+    "dense": {"fr": 76.2, "hi": 45.2, "ko": 46.7},
+    "sparse": {"fr": 88.4, "hi": 61.0, "ko": 64.2},
+    "hybrid": {"fr": 88.6, "hi": 61.6, "ko": 64.6},
+    "rerank": {"fr": 89.6, "hi": 67.8, "ko": 71.1},
+}
+
+
+@dataclass(frozen=True)
+class Config:
+    data_dir: Path
+    work_dir: Path
+    languages: tuple[str, ...] = ("fr", "hi", "ko")
+    base_model: str = "Alibaba-NLP/gte-multilingual-base"
+    base_revision: str = "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff"
+    reranker_model: str = "Alibaba-NLP/gte-multilingual-reranker-base"
+    reranker_revision: str = "9ba3cad4568fc0c9299265c963d1eb11df23840d"
+    legacy_remote_code: bool = False
+    max_length: int = 8192
+    top_k: int = 100
+    w_grid: tuple[float, ...] = (0.001, 0.002, 0.003, 0.005, 0.007, 0.01)
+    w_grid_extended: tuple[float, ...] = (0.0003, 0.0005, 0.02, 0.03)
+    encode_chunk_size: int = 256
+    rerank_chunk_queries: int = 10
+    max_batch_tokens: int = 16384
+
+    @property
+    def qrels_dir(self) -> Path:
+        return self.data_dir / "qrels"
