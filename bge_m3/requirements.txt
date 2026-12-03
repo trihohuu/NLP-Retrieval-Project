@@ -1,0 +1,17 @@
+# Kaggle environment: Python 3.11 and OpenJDK 21.
+# Install the CUDA wheel through the PyTorch cu121 index.
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.5.1+cu121
+FlagEmbedding @ git+https://github.com/FlagOpen/FlagEmbedding.git@d04f7989eeec2c6db4ead7c77ddef656f9c9d3aa
+transformers==4.46.3
+huggingface-hub==0.26.5
+numpy==1.26.4
+filelock==3.16.1
+faiss-cpu==1.9.0.post1
+pyserini==0.44.0
+datasets==2.21.0
+accelerate==1.1.1
+sentence-transformers==3.3.1
+peft==0.13.2
+pandas==2.2.3
+pytest==8.3.4
