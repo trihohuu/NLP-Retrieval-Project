@@ -105,6 +105,36 @@ Chạy `sanity_check.py` trên Kaggle; mọi bước sau chỉ chạy khi cổng
 - *(Quyết định của người viết)* Kết quả chính luôn dùng w trong khoảng của paper. Nếu w tốt nhất trên dev rơi đúng biên (0.001 hoặc 0.01), chạy thêm lưới mở rộng (ví dụ 0.0003–0.03) **chỉ trên dev** và ghi vào README như một ghi chú, không thay kết quả chính.
 - Mỗi query trả top-100.
 
+### 5.6b Biến thể sparse lượng tử hóa (bổ sung 2026-12-04)
+**Lý do.** Kết quả lần chạy đầu, nDCG@10 trên test fr/hi/ko:
+- Dense khớp paper: 76.2 / 45.1 / 46.7.
+- Sparse thấp hơn paper 0.7 / 1.3 / 2.6 điểm.
+- Hybrid thấp hơn paper 5–7 điểm, thấp hơn cả Sparse.
+
+Với lưới w của paper, điểm sparse của mình quá nhỏ để ảnh hưởng tới thứ hạng (top-1 khoảng 12–16, so với dense khoảng 0.7).
+
+Hai bằng chứng (suy luận, vì tác giả không công bố code eval MLDR):
+1. `gte_embedding.py` của tác giả có dòng bị comment `# token_weights = np.ceil(token_weights * 100)`.
+2. Code eval MLDR của BGE-M3 (FlagEmbedding, `research/C_MTEB/MLDR/sparse_retrieval/step0-encode_query-and-corpus.py`), mà paper so sánh trực tiếp, lượng tử hóa trọng số query và doc thành `int(ceil(w*100))` rồi tìm kiếm bằng Lucene impact search. Điểm sparse vì thế lớn hơn khoảng 10⁴ lần.
+
+Phép thử trên run file có sẵn (hợp top-100, w nhân 10⁴, chọn trên dev) cho Hybrid test 87.7 / 59.8 / 62.0, tức xấp xỉ Sparse + 0–0.4 điểm, đúng dạng của paper.
+
+**Thiết kế.** Thêm hai biến thể, **giữ nguyên** bốn biến thể cũ (bản "đúng spec gốc"):
+- `sparse_q`:
+  - lấy vector sparse đã gộp như 5.5, đổi mỗi trọng số `w` thành `ceil(w·100)` (số nguyên ≥ 1) cho cả query và doc;
+  - điểm = tích vô hướng như 5.6;
+  - lượng tử hóa sau khi gộp max theo chuỗi token, tương đương làm trước vì `ceil` đơn điệu.
+- `hybrid_q`:
+  - `1·dense + w·sparse_q` trên mọi doc;
+  - **cùng lưới w của paper** (0.001–0.01), chọn theo nDCG@10 trên **dev**, riêng từng ngôn ngữ, hòa thì lấy w nhỏ nhất;
+  - lưới mở rộng ở biên vẫn chỉ chạy trên dev và chỉ ghi chú như 5.6;
+  - w chọn ghi vào `w_selection_q.json`, tách riêng với `w_selection.json` để không đổi định dạng file cũ.
+- Dùng lại cache encode, **không encode lại**. Chỉ chạy lại giai đoạn `search`; các biến thể cũ cho lại đúng số cũ.
+- Bảng kết quả thêm hai hàng `sparse_q`, `hybrid_q`, so với số paper của Sparse và Dense+Sparse.
+- *(Quyết định của người viết)* Rerank (5.7) tạm thời vẫn lấy ứng viên từ `hybrid`. Sau khi có kết quả `hybrid_q`, người dùng quyết định rerank dùng nguồn nào.
+
+**Không làm:** không dùng Lucene/Pyserini (vẫn tính chính xác trên mọi doc), không chia điểm cho 10⁴ (phép chia đó tương đương nhân w lên 10⁴, nằm ngoài khoảng paper).
+
 ### 5.7 Rerank
 - Đầu vào: top-100 của Dense+Sparse; cặp (query, doc), `max_length=8192`, fp16, batch theo độ dài. Điểm = logit; sắp lại 100 ứng viên.
 - **Chỉ chạy trên test** (reranker không có tham số cần chỉnh trên dev). 600 query × 100 = 60k cặp ở ~8k token → ước tính vài giờ trên T4.
@@ -138,6 +168,10 @@ Mỗi giai đoạn là một lần "Save & Run All" riêng, dưới ~12 giờ; o
 
 ### 5.10 Nếu kết quả lệch nhiều so với paper
 Kiểm tra theo thứ tự: (1) head có load đủ không (5.2); (2) độ dài cắt thực tế có phải 8192; (3) cách gộp sparse theo chuỗi token; (4) `clean_data` có khác MLDR gốc (query/doc đã bị làm sạch, ví dụ một query dev bắt đầu bằng "complex au fil du temps." trông như bị dính văn bản).
+
+**Đã kiểm (2026-12-04):**
+- Mục (4) **loại trừ**: `clean_data` fr/hi/ko giống hệt `Shitao/MLDR` @ `d67138e705d963e346253a80e59676ddb418810a`, gồm cùng docid, cùng nội dung doc (so sha1), cùng query dev/test, cùng positives/qrels.
+- Lệch Hybrid được xử lý ở 5.6b.
 
 ## 6. Để lại cho người làm
 - Kích thước batch cụ thể theo độ dài, kích thước chunk cache.
