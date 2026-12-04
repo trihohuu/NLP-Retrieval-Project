@@ -71,6 +71,10 @@ def test_end_to_end_tiny(tiny_data, tmp_path):
     for p in runs.glob("*.json"):
         meta = json.loads(p.read_text(encoding="utf-8"))["meta"]
         assert meta["base_revision"] == cfg.base_revision
+        if not p.name.startswith("rerank."):  # điểm dense/sparse/hybrid sinh từ phiên encode
+            assert meta["encode_meta"]["base_revision"] == cfg.base_revision
+    results_meta = json.loads((results / "meta.json").read_text(encoding="utf-8"))
+    assert set(results_meta["encode_meta"]) == {"fr", "hi"}
 
 
 def test_stage_search_keeps_languages_separate(tiny_data, tmp_path):
@@ -89,6 +93,20 @@ def test_stage_search_rejects_stale_cache(tiny_data, tmp_path):
     lines = corpus.read_text(encoding="utf-8").splitlines()
     corpus.write_text("\n".join(lines[:-2]) + "\n", encoding="utf-8")  # bỏ doc-fr-5, doc-hi-5
     with pytest.raises(RuntimeError, match="ids"):
+        stage_search(cfg)
+
+
+def test_stage_search_rejects_encode_meta_mismatch(tiny_data, tmp_path):
+    cfg = _cfg(tiny_data, tmp_path)
+    stage_encode(cfg, encoder=BagOfWordsEncoder())
+    meta_path = cfg.work_dir / "encode" / "fr" / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["base_revision"] = "other"
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="other"):
+        stage_search(cfg)
+    meta_path.unlink()
+    with pytest.raises(RuntimeError, match="missing encode meta"):
         stage_search(cfg)
 
 

@@ -42,10 +42,18 @@ def _record(cfg: Config, run, variant: str, lang: str, split: str, extra_meta: d
     rows.append({"variant": variant, "split": split, "lang": lang, **{m: scores[m] for m in _METRICS}})
 
 
+def _encode_metas(cfg: Config) -> dict[str, dict]:
+    """lang -> meta của phiên encode (đọc từ encode/{lang}/meta.json), chỉ các lang đã có."""
+    metas = {}
+    for p in sorted((cfg.work_dir / "encode").glob("*/meta.json")):
+        metas[p.parent.name] = _read_json(p, {})
+    return metas
+
+
 def _save_rows(cfg: Config, rows: list[dict]) -> None:
     results = cfg.work_dir / "results"
     _write_json(results / "rows.json", rows)
-    write_results(rows, results, env_meta(cfg))
+    write_results(rows, results, {**env_meta(cfg), "encode_meta": _encode_metas(cfg)})
 
 
 def stage_sanity(cfg: Config) -> None:
@@ -77,6 +85,7 @@ def stage_encode(cfg: Config, encoder=None) -> None:
                 list(items), list(items.values()), encoder,
                 cfg.work_dir / "encode" / lang / name, cfg.encode_chunk_size,
             )
+        _write_json(cfg.work_dir / "encode" / lang / "meta.json", env_meta(cfg))
 
 
 def _load_split(cfg: Config, lang: str, name: str, expected_ids: list[str]):
@@ -86,12 +95,29 @@ def _load_split(cfg: Config, lang: str, name: str, expected_ids: list[str]):
     return dense.astype(np.float32), sparse
 
 
+_ENCODE_KEYS = ("base_model", "base_revision", "legacy_remote_code")
+
+
+def _check_encode_meta(cfg: Config, lang: str) -> dict:
+    """Meta phiên encode của lang; thiếu hoặc khác model/revision/stack hiện tại thì raise."""
+    path = cfg.work_dir / "encode" / lang / "meta.json"
+    meta = _read_json(path, None)
+    if meta is None:
+        raise RuntimeError(f"missing encode meta {path}: run --stage encode first")
+    now = env_meta(cfg)
+    for key in _ENCODE_KEYS:
+        if meta.get(key) != now[key]:
+            raise RuntimeError(f"encode meta mismatch for {lang}: {key} encoded with {meta.get(key)!r}, now {now[key]!r}")
+    return meta
+
+
 def stage_search(cfg: Config) -> None:
     corpus = load_corpus(cfg.data_dir, cfg.languages)
     queries = {split: load_queries(cfg.data_dir, split, cfg.languages) for split in ("dev", "test")}
     results = cfg.work_dir / "results"
     rows = _read_json(results / "rows.json", [])
     for lang in cfg.languages:
+        encode_meta = _check_encode_meta(cfg, lang)
         doc_ids = list(corpus[lang])
         d_dense, d_sparse = _load_split(cfg, lang, "corpus", doc_ids)
         qids, dense, sparse = {}, {}, {}
@@ -113,7 +139,8 @@ def stage_search(cfg: Config) -> None:
             }
             for variant, s in scores.items():
                 run = top_k(s, qids[split], doc_ids, cfg.top_k)
-                _record(cfg, run, variant, lang, split, {"w": w} if variant == "hybrid" else {}, rows)
+                extra = {"encode_meta": encode_meta, **({"w": w} if variant == "hybrid" else {})}
+                _record(cfg, run, variant, lang, split, extra, rows)
         w_sel = _read_json(results / "w_selection.json", {})
         w_sel[lang] = sel
         _write_json(results / "w_selection.json", w_sel)
