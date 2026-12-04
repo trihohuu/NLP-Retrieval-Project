@@ -1,0 +1,178 @@
+"""CLI theo giai đoạn: sanity -> encode -> search -> rerank. Không import torch ở module level."""
+import argparse
+import json
+import os
+import shutil
+from pathlib import Path
+
+import numpy as np
+
+from mgte.config import Config
+from mgte.data import load_corpus, load_queries
+from mgte.encode import encode_collection, load_encoded
+from mgte.evaluate import evaluate_run, load_run, save_run, write_results
+from mgte.meta import env_meta
+from mgte.rerank import rerank_run
+from mgte.search import dense_scores, hybrid_scores, select_w, top_k
+from mgte.sparse import sparse_scores
+
+STAGES = ("sanity", "encode", "search", "rerank")
+_METRICS = ("nDCG@10", "Recall@10", "Recall@100", "MRR@10")
+
+
+def _write_json(path: Path, obj) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _read_json(path: Path, default):
+    path = Path(path)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def _record(cfg: Config, run, variant: str, lang: str, split: str, extra_meta: dict, rows: list[dict]) -> None:
+    """Lưu run kèm meta, chấm điểm và thêm row (thay row cùng variant/split/lang nếu đã có)."""
+    meta = {**env_meta(cfg), "variant": variant, "lang": lang, "split": split, **extra_meta}
+    save_run(cfg.work_dir / "runs" / f"{variant}.{lang}.{split}.json", run, meta)
+    scores = evaluate_run(run, lang, split, cfg.qrels_dir)
+    rows[:] = [r for r in rows if (r["variant"], r["split"], r["lang"]) != (variant, split, lang)]
+    rows.append({"variant": variant, "split": split, "lang": lang, **{m: scores[m] for m in _METRICS}})
+
+
+def _save_rows(cfg: Config, rows: list[dict]) -> None:
+    results = cfg.work_dir / "results"
+    _write_json(results / "rows.json", rows)
+    write_results(rows, results, env_meta(cfg))
+
+
+def stage_sanity(cfg: Config) -> None:
+    from mgte.sanity_check import run_sanity  # lazy: cần torch
+
+    result = run_sanity(cfg)
+    _write_json(cfg.work_dir / "sanity.json", result)
+    if not result["passed"]:
+        raise SystemExit(1)
+
+
+def stage_encode(cfg: Config, encoder=None) -> None:
+    corpus = load_corpus(cfg.data_dir, cfg.languages)
+    queries = {split: load_queries(cfg.data_dir, split, cfg.languages) for split in ("dev", "test")}
+    for lang in cfg.languages:  # data-dir sai thì thiếu doc/query: báo ngay, trước khi load model
+        if not corpus[lang]:
+            raise ValueError(f"no docs for lang {lang!r} in {cfg.data_dir}")
+        for split in ("dev", "test"):
+            if not queries[split][lang]:
+                raise ValueError(f"no {split} queries for lang {lang!r} in {cfg.data_dir}")
+    if encoder is None:
+        from mgte.model import TRMEncoder  # lazy: cần torch
+
+        encoder = TRMEncoder(cfg)
+    for lang in cfg.languages:
+        collections = {"corpus": corpus[lang], "dev": queries["dev"][lang], "test": queries["test"][lang]}
+        for name, items in collections.items():
+            encode_collection(
+                list(items), list(items.values()), encoder,
+                cfg.work_dir / "encode" / lang / name, cfg.encode_chunk_size,
+            )
+
+
+def _load_split(cfg: Config, lang: str, name: str, expected_ids: list[str]):
+    ids, dense, sparse = load_encoded(cfg.work_dir / "encode" / lang / name)
+    if ids != expected_ids:  # cache cũ/lạ (ví dụ từ --resume-from) không khớp data-dir
+        raise RuntimeError(f"cached ids for {lang}/{name} do not match data in {cfg.data_dir}")
+    return dense.astype(np.float32), sparse
+
+
+def stage_search(cfg: Config) -> None:
+    corpus = load_corpus(cfg.data_dir, cfg.languages)
+    queries = {split: load_queries(cfg.data_dir, split, cfg.languages) for split in ("dev", "test")}
+    results = cfg.work_dir / "results"
+    rows = _read_json(results / "rows.json", [])
+    for lang in cfg.languages:
+        doc_ids = list(corpus[lang])
+        d_dense, d_sparse = _load_split(cfg, lang, "corpus", doc_ids)
+        qids, dense, sparse = {}, {}, {}
+        for split in ("dev", "test"):
+            qids[split] = list(queries[split][lang])
+            q_dense, q_sparse = _load_split(cfg, lang, split, qids[split])
+            dense[split] = dense_scores(q_dense, d_dense)
+            sparse[split] = sparse_scores(q_sparse, d_sparse)  # đúng một lần cho mỗi lang x split
+        sel = select_w(
+            dense["dev"], sparse["dev"], qids["dev"], doc_ids, lang,
+            cfg.qrels_dir, cfg.w_grid, cfg.w_grid_extended, cfg.top_k,
+        )
+        w = sel["w"]
+        for split in ("dev", "test"):
+            scores = {
+                "dense": dense[split],
+                "sparse": sparse[split],
+                "hybrid": hybrid_scores(dense[split], sparse[split], w),
+            }
+            for variant, s in scores.items():
+                run = top_k(s, qids[split], doc_ids, cfg.top_k)
+                _record(cfg, run, variant, lang, split, {"w": w} if variant == "hybrid" else {}, rows)
+        w_sel = _read_json(results / "w_selection.json", {})
+        w_sel[lang] = sel
+        _write_json(results / "w_selection.json", w_sel)
+        _save_rows(cfg, rows)
+
+
+def stage_rerank(cfg: Config, reranker=None) -> None:
+    runs_dir = cfg.work_dir / "runs"
+    first_stage = {}
+    for lang in cfg.languages:
+        path = runs_dir / f"hybrid.{lang}.test.json"
+        if not path.exists():
+            raise FileNotFoundError(f"missing {path}: run --stage search before --stage rerank")
+        first_stage[lang] = load_run(path)
+    if reranker is None:
+        from mgte.model import CrossEncoderReranker  # lazy: cần torch
+
+        reranker = CrossEncoderReranker(cfg)
+    corpus = load_corpus(cfg.data_dir, cfg.languages)
+    queries = load_queries(cfg.data_dir, "test", cfg.languages)  # rerank chỉ trên TEST
+    rows = _read_json(cfg.work_dir / "results" / "rows.json", [])
+    for lang in cfg.languages:
+        run = rerank_run(
+            first_stage[lang], queries[lang], corpus[lang], reranker,
+            cfg.work_dir / "rerank_cache" / lang, cfg.rerank_chunk_queries, cfg.top_k,
+        )
+        _record(cfg, run, "rerank", lang, "test", {}, rows)
+        _save_rows(cfg, rows)
+
+
+def _copy_tree_no_overwrite(src: Path, dst: Path) -> None:
+    for root, _, files in os.walk(src):
+        target_dir = dst / Path(root).relative_to(src)
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for name in files:
+            target = target_dir / name
+            if not target.exists():
+                shutil.copy2(Path(root) / name, target)
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="python -m mgte.run")
+    ap.add_argument("--stage", required=True, choices=STAGES)
+    ap.add_argument("--data-dir", required=True, type=Path)
+    ap.add_argument("--work-dir", required=True, type=Path)
+    ap.add_argument("--langs", nargs="+", default=["fr", "hi", "ko"])
+    ap.add_argument("--resume-from", type=Path)
+    ap.add_argument("--legacy-remote-code", action="store_true")
+    args = ap.parse_args(argv)
+    cfg = Config(
+        data_dir=args.data_dir,
+        work_dir=args.work_dir,
+        languages=tuple(args.langs),
+        legacy_remote_code=args.legacy_remote_code,
+    )
+    if args.resume_from is not None:
+        _copy_tree_no_overwrite(args.resume_from, cfg.work_dir)
+    globals()[f"stage_{args.stage}"](cfg)
+
+
+if __name__ == "__main__":
+    main()
