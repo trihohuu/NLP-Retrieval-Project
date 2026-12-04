@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -63,6 +64,8 @@ def rerank_run(
             pairs = [(queries[q], corpus[d]) for q in chunk_qids for d in cands[q]]
             # một lần score cho cả chunk: reranker tự gom batch theo độ dài
             scores = reranker.score(pairs).tolist() if pairs else []
+            if len(scores) != len(pairs):  # thiếu/thừa điểm sẽ gán lệch điểm cho doc
+                raise RuntimeError(f"reranker returned {len(scores)} scores for {len(pairs)} pairs")
             run, k = {}, 0
             for q in chunk_qids:
                 sc = scores[k : k + len(cands[q])]
@@ -70,6 +73,7 @@ def rerank_run(
                 # sorted ổn định: hòa điểm giữ thứ tự của first stage
                 run[q] = sorted(zip(cands[q], sc), key=lambda t: -t[1])
             _write_chunk(path, run)
+            print(f"{datetime.now().isoformat(timespec='seconds')} {out_dir} chunk {i + 1}/{n_chunks}: {len(pairs)} pairs", flush=True)
         merged.update(run)
     # chunk cũ từ lần chạy với chunk_queries khác sẽ làm lệch cache
     for p in out_dir.glob("chunk_[0-9]*.json"):

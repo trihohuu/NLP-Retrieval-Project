@@ -46,8 +46,11 @@ class TRMEncoder:
             with torch.inference_mode():
                 out = self.model(**enc, output_hidden_states=True, return_dict=True)
                 cls = out.hidden_states[-1][:, 0].float()
-                d = torch.nn.functional.normalize(cls, dim=-1).cpu().numpy()
-                w = torch.relu(out.logits).squeeze(-1).float().cpu()
+                d = torch.nn.functional.normalize(cls, dim=-1)
+                w = torch.relu(out.logits).squeeze(-1).float()
+            if not (torch.isfinite(d).all() and torch.isfinite(w).all()):
+                raise RuntimeError(f"non-finite encoder output (dense or sparse) for batch indices {batch}")
+            d, w = d.cpu().numpy(), w.cpu()
             for j, i in enumerate(batch):
                 dense[i] = d[j]
                 sparse[i] = token_weights_to_dict(
@@ -72,6 +75,8 @@ class CrossEncoderReranker:
             enc = self.tokenizer.pad({"input_ids": [ids[i] for i in batch]}, padding=True, return_tensors="pt")
             enc = enc.to(self.device)
             with torch.inference_mode():
-                logits = self.model(**enc, return_dict=True).logits.view(-1).float().cpu().numpy()
-            scores[batch] = logits
+                logits = self.model(**enc, return_dict=True).logits.view(-1).float()
+            if not torch.isfinite(logits).all():
+                raise RuntimeError(f"non-finite reranker logits for batch indices {batch}")
+            scores[batch] = logits.cpu().numpy()
         return scores

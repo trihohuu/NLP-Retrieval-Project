@@ -2,6 +2,7 @@ import json
 import os
 import re
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -33,8 +34,8 @@ def _chunk_done(path: Path, expected_ids: list[str]) -> bool:
 
 def _write_chunk(path: Path, ids: list[str], dense: np.ndarray, sparse: list[SparseVec]) -> None:
     tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "wb") as f:  # mở file tự tay: np.savez(path) sẽ tự thêm ".npz" vào đường dẫn
-        np.savez(
+    with open(tmp, "wb") as f:  # mở file tự tay: np.savez_compressed(path) sẽ tự thêm ".npz" vào đường dẫn
+        np.savez_compressed(
             f,
             ids=np.array(ids, dtype=str),
             dense=dense.astype(np.float16),
@@ -56,6 +57,7 @@ def encode_collection(
             continue
         dense, sparse = encoder.encode(texts[sl])
         _write_chunk(path, ids[sl], dense, sparse)
+        print(f"{datetime.now().isoformat(timespec='seconds')} {out_dir} chunk {i + 1}/{n_chunks}: {len(ids[sl])} items", flush=True)
     # chunk cũ từ lần chạy với chunk_size/collection khác sẽ làm load_encoded trùng/thừa id
     for p in out_dir.glob("chunk_*.npz"):
         if int(re.fullmatch(r"chunk_(\d+)\.npz", p.name).group(1)) >= n_chunks:

@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 
 from mgte.rerank import rerank_run
 
@@ -16,6 +17,13 @@ class LookupReranker:
         self.calls += 1
         self.pairs_seen += len(pairs)
         return np.array([len(d) for _, d in pairs], dtype=np.float32)
+
+
+class ShortReranker(LookupReranker):
+    """Reranker lỗi: trả thiếu một điểm."""
+
+    def score(self, pairs):
+        return super().score(pairs)[:-1]
 
 
 QUERIES = {"q1": "query 1", "q2": "query 2", "q3": "query 3"}
@@ -67,3 +75,10 @@ def test_rerank_redoes_chunk_when_candidates_change(tmp_path):
     assert out["q1"] == [("b", 4.0), ("c", 3.0), ("a", 2.0)]
     cached = json.loads((tmp_path / "chunk_00001.json").read_text(encoding="utf-8"))
     assert [d for d, _ in cached["q3"]] == ["d", "b", "a"]
+
+
+def test_rerank_raises_when_score_count_mismatches(tmp_path):
+    first = {"q1": [("a", 3.0), ("b", 2.0), ("c", 1.0)]}
+    with pytest.raises(RuntimeError, match="2 scores for 3 pairs"):
+        rerank_run(first, QUERIES, CORPUS, ShortReranker(), tmp_path, chunk_queries=10, top_k=3)
+    assert not (tmp_path / "chunk_00000.json").exists()

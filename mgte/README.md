@@ -19,10 +19,10 @@ Phiên bản pin:
 
 **Code** (chọn một):
 
-- Upload thư mục `mgte/` (zip) thành một Kaggle dataset riêng tư; `CODE_DIR` = `/kaggle/input/<code-dataset>`.
+- Upload code thành một Kaggle dataset riêng tư sao cho **gốc dataset CHỨA thư mục `mgte/`**, tức là phải có `/kaggle/input/<code-dataset>/mgte/run.py`. Zip **thư mục cha** của `mgte/` (hoặc một thư mục chỉ chứa `mgte/`), không zip bản thân `mgte/`. `CODE_DIR` = `/kaggle/input/<code-dataset>`.
 - Hoặc push branch rồi `git clone -b mgte-pipeline <repo-url>` ở đầu notebook; `CODE_DIR` = đường dẫn đã clone.
 
-`CODE_DIR` luôn là thư mục **chứa** `mgte/` (lệnh `python -m mgte.run` chạy từ đó).
+`CODE_DIR` luôn là thư mục **chứa** `mgte/` (lệnh `python -m mgte.run` chạy từ đó). Cell 3 của mỗi notebook chạy `!ls {CODE_DIR}/mgte {DATA_DIR}` trước, nên đường dẫn sai hiện ra ngay.
 
 **Dữ liệu:** upload `clean_data/` (có `corpus.jsonl`, `dev.jsonl`, `test.jsonl`, `qrels/`) thành một Kaggle dataset riêng tư; `DATA_DIR` = `/kaggle/input/<data-dataset>/clean_data`. `corpus.jsonl` là file Git LFS (746MB), cần có file thật chứ không phải con trỏ LFS.
 
@@ -35,6 +35,8 @@ Phiên bản pin:
 
 - Bật **Internet On** (cần tài khoản đã xác minh số điện thoại) để `pip` và tải model từ HuggingFace.
 - Mỗi notebook dùng "Save & Run All" (chạy nền); mỗi phiên khoảng 12 giờ.
+- Cell 3 gọi CLI bằng `subprocess.run(..., check=True)`: stage lỗi (sanity fail, OOM, ...) làm cell lỗi và phiên Kaggle báo **fail**, không lặng lẽ "thành công".
+- Encode và rerank in một dòng cho mỗi chunk đã tính xong (thời điểm, thư mục, `chunk i/n`, số item) để ước lượng thời gian còn lại từ log Kaggle.
 
 ## 3. Thứ tự chạy và cách nối output thành input
 
@@ -63,6 +65,16 @@ python -m mgte.run --stage {sanity,encode,search,rerank} --data-dir DIR --work-d
 
 **02_encode quá 12 giờ:** chạy `LANGS = "fr"` trước, rồi phiên hai `LANGS = "hi ko"` với `RESUME_FROM` = output phiên đầu. `--resume-from` chỉ nhận một đường dẫn, nên phiên hai phải nối từ phiên một để output cuối có đủ 3 ngôn ngữ.
 
+**04_rerank: nên chạy mỗi phiên một ngôn ngữ** (mặc định `LANGS = "fr"`), nối chuỗi `RESUME_FROM`:
+
+| Phiên | `LANGS` | `RESUME_FROM` |
+|---|---|---|
+| 1 | `"fr"` | output của 03_search |
+| 2 | `"hi"` | output của phiên 1 |
+| 3 | `"ko"` | output của phiên 2 |
+
+Output của phiên 3 có đủ 3 dòng rerank trong `results/`. Phiên nào bị ngắt thì chạy lại cùng `LANGS` với `RESUME_FROM` = output của phiên bị ngắt (`rerank_cache` được dùng lại).
+
 ## 4. Nếu sanity fail
 
 Dừng và báo lại, không chạy tiếp. Để thử stack dự phòng:
@@ -70,6 +82,12 @@ Dừng và báo lại, không chạy tiếp. Để thử stack dự phòng:
 - Thêm `--legacy-remote-code` (revision `9bbca17` cho base, `8215cf0` cho reranker, `trust_remote_code`), và dùng **work dir MỚI**, không dùng `RESUME_FROM` từ stack cũ. Không bao giờ trộn hai stack.
 - Stage search từ chối chạy nếu `base_model`, `base_revision` hoặc `legacy_remote_code` trong `encode/{lang}/meta.json` khác cấu hình hiện tại. Nhưng `rerank_cache` **không kiểm tra model**, nên đổi stack mà dùng lại cache cũ sẽ lẫn điểm.
 - Nếu Hub không resolve revision rút gọn (`9bbca17`/`8215cf0`), dùng SHA đầy đủ lấy từ lịch sử commit của model.
+
+**Stack dự phòng KHÔNG chạy ngay được ("turnkey"). Dừng lại và báo trước khi dùng.** Lý do:
+
+- Remote code năm 2024 của các revision này có thể cần transformers **4.x** và không chạy được với bản 5.18 đã pin.
+- `model.py` truyền `dtype=` cho `from_pretrained`, tham số này cần transformers **≥ 4.56**. Bản 4.x cũ hơn sẽ không nhận.
+- Với remote code (có unpadding), `hidden_states[-1]` có thể khác `last_hidden_state`, nên CLS dense có thể lệch.
 
 **Cache** gắn theo id (encode) và theo query + tập ứng viên (rerank). Đổi model hoặc stack thì phải dùng work dir mới.
 
