@@ -1,0 +1,104 @@
+{
+  "kind": "full",
+  "status": "complete",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "versions": {
+    "FlagEmbedding": "1.3.5",
+    "torch": "2.5.1+cu121",
+    "transformers": "4.46.3",
+    "numpy": "1.26.4",
+    "pyserini": "0.44.0",
+    "FlagEmbedding_commit": "d04f7989eeec2c6db4ead7c77ddef656f9c9d3aa"
+  },
+  "python": "3.11.11",
+  "java": "openjdk version \"21.0.6\" 2025-01-21 LTS\nOpenJDK Runtime Environment Temurin-21.0.6+7 (build 21.0.6+7-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.6+7 (build 21.0.6+7-LTS, mixed mode, sharing)",
+  "device": "cuda:0",
+  "document_max_length": 8192,
+  "query_max_length": 512,
+  "query_batch_size": 32,
+  "document_batch_size": 1,
+  "dense_query_precision": "fp32",
+  "corpus_and_sparse_query_precision": "fp16",
+  "counts": {
+    "corpus": {
+      "fr": 10000,
+      "hi": 3806,
+      "ko": 6176
+    },
+    "queries": {
+      "dev": {
+        "fr": 200,
+        "hi": 200,
+        "ko": 200
+      },
+      "test": {
+        "fr": 200,
+        "hi": 200,
+        "ko": 200
+      }
+    }
+  },
+  "metrics": {
+    "dev": {
+      "fr": {
+        "dense": {
+          "nDCG@10": 70.32075276892263,
+          "Recall@10": 80.5,
+          "Recall@100": 92.5,
+          "MRR@10": 67.02777777777779
+        },
+        "sparse": {
+          "nDCG@10": 83.52038180794939,
+          "Recall@10": 90.5,
+          "Recall@100": 95.0,
+          "MRR@10": 81.2652777777778
+        },
+        "hybrid": {
+          "nDCG@10": 85.84242714325542,
+          "Recall@10": 91.0,
+          "Recall@100": 95.0,
+          "MRR@10": 84.13472222222225
+        }
+      }
+    },
+    "test": {
+      "fr": {
+        "dense": {
+          "nDCG@10": 73.84713259208903,
+          "Recall@10": 84.0,
+          "Recall@100": 92.5,
+          "MRR@10": 70.59920634920634
+        },
+        "sparse": {
+          "nDCG@10": 82.57983773533046,
+          "Recall@10": 91.0,
+          "Recall@100": 96.5,
+          "MRR@10": 79.83670634920635
+        },
+        "hybrid": {
+          "nDCG@10": 84.26015351156387,
+          "Recall@10": 92.5,
+          "Recall@100": 96.5,
+          "MRR@10": 81.57142857142857
+        }
+      }
+    }
+  },
+  "caches": {
+    "fr": "artifacts/cache/5f11347a8162dad70905a34503d022aa5a7445c0394b947ce1fcc001d5655be2"
+  },
+  "languages": [
+    "fr"
+  ],
+  "splits": [
+    "dev",
+    "test"
+  ],
+  "dataset_sha256": {
+    "corpus.jsonl": "ecd37507c4adc9a8db311f9240deb83f1c86468c42a0ff7beab20a0fd6022f52",
+    "dev.jsonl": "e0ad4210bc19be2f714ced55f3e0ac51f829841288e9c61d76d4fe17969aaec6",
+    "test.jsonl": "e225abc0d5521d2f9f640fe9adb9d85c3997c33f463838915b8379ea777ee919",
+    "qrels/qrels.mldr-v1.0-fr-dev.tsv": "2a02ecc80ea01004da0442544b378b9a689216b69d109c9b05d1cb6b2b798b33",
+    "qrels/qrels.mldr-v1.0-fr-test.tsv": "1373c805817e5a91731b667163a4ff26423fa1944aa26288b4c22290de1a319c"
+  }
+}

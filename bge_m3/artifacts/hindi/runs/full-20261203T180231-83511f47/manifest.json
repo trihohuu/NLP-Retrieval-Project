@@ -1,0 +1,104 @@
+{
+  "kind": "full",
+  "status": "complete",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "versions": {
+    "FlagEmbedding": "1.3.5",
+    "torch": "2.5.1+cu121",
+    "transformers": "4.46.3",
+    "numpy": "1.26.4",
+    "pyserini": "0.44.0",
+    "FlagEmbedding_commit": "d04f7989eeec2c6db4ead7c77ddef656f9c9d3aa"
+  },
+  "python": "3.11.11",
+  "java": "openjdk version \"21.0.6\" 2025-01-21 LTS\nOpenJDK Runtime Environment Temurin-21.0.6+7 (build 21.0.6+7-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.6+7 (build 21.0.6+7-LTS, mixed mode, sharing)",
+  "device": "cuda:0",
+  "document_max_length": 8192,
+  "query_max_length": 512,
+  "query_batch_size": 32,
+  "document_batch_size": 1,
+  "dense_query_precision": "fp32",
+  "corpus_and_sparse_query_precision": "fp16",
+  "counts": {
+    "corpus": {
+      "fr": 10000,
+      "hi": 3806,
+      "ko": 6176
+    },
+    "queries": {
+      "dev": {
+        "fr": 200,
+        "hi": 200,
+        "ko": 200
+      },
+      "test": {
+        "fr": 200,
+        "hi": 200,
+        "ko": 200
+      }
+    }
+  },
+  "metrics": {
+    "dev": {
+      "hi": {
+        "dense": {
+          "nDCG@10": 39.04047463214176,
+          "Recall@10": 51.0,
+          "Recall@100": 73.5,
+          "MRR@10": 35.34960317460319
+        },
+        "sparse": {
+          "nDCG@10": 43.743465909351364,
+          "Recall@10": 52.5,
+          "Recall@100": 76.0,
+          "MRR@10": 40.93373015873016
+        },
+        "hybrid": {
+          "nDCG@10": 47.49282307906751,
+          "Recall@10": 55.5,
+          "Recall@100": 79.5,
+          "MRR@10": 44.960119047619045
+        }
+      }
+    },
+    "test": {
+      "hi": {
+        "dense": {
+          "nDCG@10": 40.695499556213356,
+          "Recall@10": 52.5,
+          "Recall@100": 74.5,
+          "MRR@10": 36.993452380952384
+        },
+        "sparse": {
+          "nDCG@10": 49.657959046455005,
+          "Recall@10": 58.0,
+          "Recall@100": 79.5,
+          "MRR@10": 46.9547619047619
+        },
+        "hybrid": {
+          "nDCG@10": 52.24213081477378,
+          "Recall@10": 63.0,
+          "Recall@100": 83.0,
+          "MRR@10": 48.840873015873015
+        }
+      }
+    }
+  },
+  "caches": {
+    "hi": "artifacts/cache/a0eb5bba2a2c0483b5054638a9f2adfe967a6fe9cde3fe6e122a4842bb66b611"
+  },
+  "languages": [
+    "hi"
+  ],
+  "splits": [
+    "dev",
+    "test"
+  ],
+  "dataset_sha256": {
+    "corpus.jsonl": "ecd37507c4adc9a8db311f9240deb83f1c86468c42a0ff7beab20a0fd6022f52",
+    "dev.jsonl": "e0ad4210bc19be2f714ced55f3e0ac51f829841288e9c61d76d4fe17969aaec6",
+    "test.jsonl": "e225abc0d5521d2f9f640fe9adb9d85c3997c33f463838915b8379ea777ee919",
+    "qrels/qrels.mldr-v1.0-hi-dev.tsv": "7b2b421ba46ab5ce16ff6ad9282d5c05e1d3a8cfbd7744aea0cbb1dc8299f3f2",
+    "qrels/qrels.mldr-v1.0-hi-test.tsv": "d8290701f7b958fb637bfb3c8c35a5ce9a27aaf066baae2060cd25c267a951e6"
+  }
+}
