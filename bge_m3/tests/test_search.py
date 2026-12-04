@@ -69,6 +69,7 @@ class SearchTests(unittest.TestCase):
                 [
                     {"id": "doc-hi-0", "contents": "", "vector": {"7": 3}},
                     {"id": "doc-hi-1", "contents": "", "vector": {"7": 5}},
+                    {"id": "doc-hi-2", "contents": "", "vector": {"11": 3}},
                 ],
             )
 
@@ -84,12 +85,14 @@ class SearchTests(unittest.TestCase):
 
 
 def make_cache(cache):
+    # Pyserini keeps terms with log(N / df) > 0. The distractor makes df(7) < N.
     (cache / "lexical.jsonl").write_text(
         '{"docid":"doc-hi-0","lexical_weights":{"7":0.023}}\n'
-        '{"docid":"doc-hi-1","lexical_weights":{"7":0.041}}\n',
+        '{"docid":"doc-hi-1","lexical_weights":{"7":0.041}}\n'
+        '{"docid":"doc-hi-2","lexical_weights":{"11":0.023}}\n',
         encoding="utf-8",
     )
     (cache / "manifest.json").write_text(
-        json.dumps({"config": {"language": "hi"}, "documents": 2}), encoding="utf-8"
+        json.dumps({"config": {"language": "hi"}, "documents": 3}), encoding="utf-8"
     )
     return cache

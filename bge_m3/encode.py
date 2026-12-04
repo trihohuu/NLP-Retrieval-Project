@@ -91,6 +91,8 @@ def encode_rows(rows, *, model, max_length: int, batch_size: int,
         )
         sparse = result["lexical_weights"] if return_sparse else [None] * len(batch)
         for (row_id, _), vector, weights in zip(batch, dense, sparse, strict=True):
+            if weights is not None:
+                weights = {token: float(value) for token, value in weights.items()}
             yield row_id, vector, weights
 
 
@@ -204,7 +206,8 @@ def _cache_is_complete(cache: Path, config: dict, shards: dict) -> bool:
 
 
 def build_cache(root: Path, lang: str, checkpoint: Path, out: Path, *,
-                document_batch_size: int, shard_size: int = 128) -> Path:
+                document_batch_size: int, shard_size: int = 128,
+                document_max_length: int | None = None, profile: dict | None = None) -> Path:
     """Resume a corpus cache. Readers use only caches with a completed manifest."""
     if min(document_batch_size, shard_size) < 1:
         raise ValueError("document_batch_size and shard_size must be positive")
@@ -212,11 +215,14 @@ def build_cache(root: Path, lang: str, checkpoint: Path, out: Path, *,
         raise ValueError("checkpoint must be an immutable snapshot path ending in its revision SHA")
     device = _device()
     fp16 = device.startswith("cuda")
+    max_length = DOCUMENT_MAX_LENGTH if document_max_length is None else document_max_length
+    if max_length < 1:
+        raise ValueError("document_max_length must be positive")
     config = {
         "format": 1,
         "corpus_sha256": _file_hash(root / "corpus.jsonl"),
         "language": lang, "revision": checkpoint.name,
-        "max_length": DOCUMENT_MAX_LENGTH, "pooling": "cls", "normalize": True,
+        "max_length": max_length, "pooling": "cls", "normalize": True,
         "precision": "fp16" if fp16 else "fp32", "device_type": device.split(":")[0],
         "shard_size": shard_size, "versions": _versions(),
     }
@@ -235,10 +241,13 @@ def build_cache(root: Path, lang: str, checkpoint: Path, out: Path, *,
                 (cache / "manifest.json").unlink(missing_ok=True)
                 if model is None:
                     model = _load_model(checkpoint, device=device, fp16=fp16)
-                _write_shard(path, list(encode_rows(
-                    batch, model=model, max_length=DOCUMENT_MAX_LENGTH,
-                    batch_size=document_batch_size, return_dense=True, return_sparse=True,
-                )))
+                    if profile is not None:
+                        _warm_up(model, batch[0], device, max_length)
+                options = dict(model=model, max_length=max_length,
+                               batch_size=document_batch_size, return_dense=True, return_sparse=True)
+                encoded = (_profile_batch(batch, options, device, profile) if profile is not None
+                           else list(encode_rows(batch, **options)))
+                _write_shard(path, encoded)
                 part = _read_shard(path, ids)
                 if part is None:
                     raise ValueError(f"Invalid encoded shard: {path}")
@@ -252,10 +261,42 @@ def build_cache(root: Path, lang: str, checkpoint: Path, out: Path, *,
     return cache
 
 
+def _warm_up(model, row, device: str, max_length: int) -> None:
+    import torch
+
+    list(encode_rows([row], model=model, max_length=max_length, batch_size=1,
+                     return_dense=True, return_sparse=True))
+    if device.startswith("cuda"):
+        torch.cuda.synchronize(device)
+        torch.cuda.reset_peak_memory_stats(device)
+
+
+def _profile_batch(batch, options, device: str, profile: dict):
+    from time import perf_counter
+
+    import torch
+
+    gpu = device.startswith("cuda")
+    if gpu:
+        torch.cuda.synchronize(device)
+    start = perf_counter()
+    encoded = list(encode_rows(batch, **options))
+    if gpu:
+        torch.cuda.synchronize(device)
+        profile.update(
+            peak_allocated_bytes=torch.cuda.max_memory_allocated(device),
+            peak_reserved_bytes=torch.cuda.max_memory_reserved(device),
+            gpu=torch.cuda.get_device_name(device),
+        )
+    profile["encode_seconds"] = profile.get("encode_seconds", 0.0) + perf_counter() - start
+    profile["encoded_documents"] = profile.get("encoded_documents", 0) + len(batch)
+    return encoded
+
+
 def check_dense_query_parity(checkpoint: Path) -> dict:
     """Compare a short FP32 query with the original MLDR query encoder."""
     import torch
-    from pyserini.search.faiss import AutoQueryEncoder
+    from pyserini.encode import AutoQueryEncoder
 
     device = _device()
     query = "भारत की राजधानी क्या है?"
@@ -278,6 +319,24 @@ def check_dense_query_parity(checkpoint: Path) -> dict:
         "actual_dtype": str(actual_dtype), "max_absolute_error": float(np.max(np.abs(actual - expected))),
         "revision": checkpoint.name, "versions": _versions(),
     }
+
+
+def check_sparse_score_parity(checkpoint: Path) -> dict:
+    """Compare sparse scoring with FlagEmbedding on actual lexical weights."""
+    from search import sparse_score
+
+    device = _device()
+    model = _load_model(checkpoint, device=device, fp16=device.startswith("cuda"))
+    encoded = list(encode_rows(
+        [("q", "भारत की राजधानी"), ("d", "भारत की राजधानी नई दिल्ली है।")],
+        model=model, max_length=QUERY_MAX_LENGTH, batch_size=2,
+        return_dense=False, return_sparse=True,
+    ))
+    query, document = encoded[0][2], encoded[1][2]
+    expected = model.compute_lexical_matching_score(query, document)
+    actual = sparse_score(query, document)
+    np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-8)
+    return {"reference_score": float(expected), "score": float(actual)}
 
 
 if __name__ == "__main__":

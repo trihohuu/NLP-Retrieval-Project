@@ -9,7 +9,11 @@ numpy==1.26.4
 filelock==3.16.1
 faiss-cpu==1.9.0.post1
 pyserini==0.44.0
+# Pyserini 0.44.0 initializes its optional OpenAI encoder at import with an empty key.
+openai==1.109.1
 datasets==2.21.0
+# Keep Arrow compatible with the pinned NumPy 1.x runtime.
+pyarrow==20.0.0
 accelerate==1.1.1
 sentence-transformers==3.3.1
 peft==0.13.2

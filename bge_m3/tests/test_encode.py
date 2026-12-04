@@ -21,7 +21,7 @@ class RecordingModel:
             raise RuntimeError("interrupted")
         return {
             "dense_vecs": [[0.6, 0.8] for _ in texts] if opts["return_dense"] else None,
-            "lexical_weights": [{"7": 0.25} for _ in texts] if opts["return_sparse"] else None,
+            "lexical_weights": [{"7": np.float16(0.25)} for _ in texts] if opts["return_sparse"] else None,
         }
 
 
