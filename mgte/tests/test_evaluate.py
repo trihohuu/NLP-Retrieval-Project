@@ -27,9 +27,12 @@ def test_save_load_roundtrip(tmp_path):
 def test_write_results_md_has_paper_column(tmp_path):
     rows = [{"variant": "hybrid", "split": "test", "lang": "fr", "nDCG@10": 90.0,
              "Recall@10": 95.0, "Recall@100": 99.0, "MRR@10": 88.0}]
-    write_results(rows, tmp_path)
+    meta = {"base_revision": "abc", "torch": "2.x"}
+    write_results(rows, tmp_path, meta)
     md = (tmp_path / "results.md").read_text(encoding="utf-8")
     assert "90.0 (paper 88.6, +1.4)" in md
+    assert "- base_revision: abc" in md
+    assert json.loads((tmp_path / "meta.json").read_text(encoding="utf-8")) == meta
     assert "—" in md  # các ô chưa có (dense, sparse, rerank) hiển thị "—", không lỗi
     assert (tmp_path / "results.csv").read_text(encoding="utf-8").splitlines()[0] == (
         "variant,split,lang,nDCG@10,Recall@10,Recall@100,MRR@10"

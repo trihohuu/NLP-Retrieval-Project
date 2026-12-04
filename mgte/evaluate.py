@@ -111,7 +111,7 @@ _VARIANTS = ("dense", "sparse", "hybrid", "rerank")
 _LANGS = ("fr", "hi", "ko")
 
 
-def write_results(rows: list[dict], out_dir: Path) -> None:
+def write_results(rows: list[dict], out_dir: Path, meta: dict) -> None:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "results.csv", "w", encoding="utf-8", newline="") as f:
@@ -136,4 +136,6 @@ def write_results(rows: list[dict], out_dir: Path) -> None:
                 p = PAPER_NDCG10[variant][lang]
                 cells.append(f"{v:.1f} (paper {p:.1f}, {v - p:+.1f})")
         lines.append(f"| {variant} | " + " | ".join(cells) + " |")
+    lines += ["", "## Meta", ""] + [f"- {k}: {v}" for k, v in meta.items()]
     (out_dir / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
