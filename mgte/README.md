@@ -50,7 +50,7 @@ Chạy lần lượt `notebooks/01_sanity.ipynb` -> `02_encode.ipynb` -> `03_sea
 |---|---|---|
 | 01_sanity | `sanity` | cổng kiểm tra head và số trên model card (vài phút) |
 | 02_encode | `encode` | encode corpus + query dev/test, cache theo chunk |
-| 03_search | `search` | dense/sparse/hybrid, chọn w trên dev, chấm |
+| 03_search | `search` | dense/sparse/hybrid và `sparse_q`/`hybrid_q`, chọn w trên dev, chấm |
 | 04_rerank | `rerank` | rerank top-100 của hybrid, chỉ test |
 
 **Dừng nếu 01 fail** (`sanity.json` không có `"passed": true`). Không chạy tiếp 02.
@@ -98,9 +98,11 @@ sanity.json
 encode/{lang}/{corpus,dev,test}/chunk_*.npz
 encode/{lang}/meta.json                 # môi trường phiên encode
 runs/{dense,sparse,hybrid}.{lang}.{dev,test}.json
+runs/{sparse_q,hybrid_q}.{lang}.{dev,test}.json
 runs/rerank.{lang}.test.json
 rerank_cache/{lang}/chunk_*.json
 results/w_selection.json
+results/w_selection_q.json              # w chọn trên dev cho hybrid_q
 results/rows.json
 results/results.csv
 results/results.md                      # nDCG@10 test so với paper + mục Meta
@@ -108,7 +110,7 @@ results/meta.json
 ```
 
 - Mỗi run file là JSON `{"meta": ..., "run": {qid: [[docid, score], ...]}}` (top-100, đã sắp).
-- Meta của run dense/sparse/hybrid có thêm `encode_meta`; run hybrid có thêm `w`.
+- Meta của run dense/sparse/hybrid và `*_q` có thêm `encode_meta`; run hybrid và hybrid_q có thêm `w`.
 - Mọi run file và bảng kết quả kèm meta: SHA model, version transformers/torch, GPU.
 
 ## 6. Cách chọn w và quy tắc so sánh
@@ -116,6 +118,7 @@ results/meta.json
 - Hybrid = `dense + w * sparse` trên mọi doc. w chọn trong `(0.001, 0.002, 0.003, 0.005, 0.007, 0.01)` theo nDCG@10 trên **dev**, riêng từng ngôn ngữ; hòa thì lấy w nhỏ nhất. Không chọn w theo test.
 - Nếu w tốt nhất rơi đúng biên (0.001 hoặc 0.01), lưới mở rộng chỉ chạy trên dev và chỉ ghi chú, không thay kết quả chính.
 - Rerank chỉ chạy trên test.
+- **Biến thể lượng tử hóa `sparse_q`/`hybrid_q` (spec 5.6b):** trọng số sparse của query và doc được lượng tử hóa thành `ceil(w·100)` (như code eval MLDR của BGE-M3) trước khi tính điểm; hybrid_q = `dense + w·sparse_q`. Lưới w giữ nguyên, w chọn trên **dev** theo từng ngôn ngữ và ghi vào `results/w_selection_q.json`. Bốn biến thể cũ không đổi, rerank vẫn lấy ứng viên từ hybrid cũ. Để có hai biến thể này chỉ cần chạy lại `03_search` với `RESUME_FROM` = output của `02_encode`, không encode lại.
 - **Chỉ so sánh theo từng ngôn ngữ** (fr/hi/ko). Không so với cột "Avg" 13 ngôn ngữ của paper.
 
 ## 7. Table 5 và Table 18 của paper không nhất quán
@@ -146,12 +149,15 @@ nDCG@10 trên **test**. Số paper là Table 18.
 | Sparse | | 88.4 | | 61.0 | | 64.2 |
 | Dense+Sparse | | 88.6 | | 61.6 | | 64.6 |
 | + Reranker | | 89.6 | | 67.8 | | 71.1 |
+| Sparse_q | | 88.4 | | 61.0 | | 64.2 |
+| Hybrid_q | | 88.6 | | 61.6 | | 64.6 |
 
-w đã chọn trên dev (từ `results/w_selection.json`):
+w đã chọn trên dev (từ `results/w_selection.json`, và `results/w_selection_q.json` cho hybrid_q):
 
 | | fr | hi | ko |
 |---|---|---|---|
-| w | | | |
+| w (hybrid) | | | |
+| w (hybrid_q) | | | |
 
 Ghi chú lưới mở rộng (nếu w rơi biên): _chưa có_
 

@@ -14,7 +14,7 @@ from mgte.evaluate import evaluate_run, load_run, save_run, write_results
 from mgte.meta import env_meta
 from mgte.rerank import rerank_run
 from mgte.search import dense_scores, hybrid_scores, select_w, top_k
-from mgte.sparse import sparse_scores
+from mgte.sparse import quantize, sparse_scores
 
 STAGES = ("sanity", "encode", "search", "rerank")
 _METRICS = ("nDCG@10", "Recall@10", "Recall@100", "MRR@10")
@@ -120,30 +120,46 @@ def stage_search(cfg: Config) -> None:
         encode_meta = _check_encode_meta(cfg, lang)
         doc_ids = list(corpus[lang])
         d_dense, d_sparse = _load_split(cfg, lang, "corpus", doc_ids)
-        qids, dense, sparse = {}, {}, {}
+        d_sparse_q = quantize(d_sparse)  # lượng tử hóa doc đúng một lần cho mỗi lang (spec 5.6b)
+        qids, dense, sparse, sparse_q = {}, {}, {}, {}
         for split in ("dev", "test"):
             qids[split] = list(queries[split][lang])
             q_dense, q_sparse = _load_split(cfg, lang, split, qids[split])
             dense[split] = dense_scores(q_dense, d_dense)
             sparse[split] = sparse_scores(q_sparse, d_sparse)  # đúng một lần cho mỗi lang x split
+            sparse_q[split] = sparse_scores(quantize(q_sparse), d_sparse_q)
         sel = select_w(
             dense["dev"], sparse["dev"], qids["dev"], doc_ids, lang,
             cfg.qrels_dir, cfg.w_grid, cfg.w_grid_extended, cfg.top_k,
         )
         w = sel["w"]
+        sel_q = select_w(  # chỉ chọn trên dev, cùng lưới w như hybrid
+            dense["dev"], sparse_q["dev"], qids["dev"], doc_ids, lang,
+            cfg.qrels_dir, cfg.w_grid, cfg.w_grid_extended, cfg.top_k,
+        )
+        w_q = sel_q["w"]
         for split in ("dev", "test"):
             scores = {
                 "dense": dense[split],
                 "sparse": sparse[split],
                 "hybrid": hybrid_scores(dense[split], sparse[split], w),
+                "sparse_q": sparse_q[split],
+                "hybrid_q": hybrid_scores(dense[split], sparse_q[split], w_q),
             }
             for variant, s in scores.items():
                 run = top_k(s, qids[split], doc_ids, cfg.top_k)
-                extra = {"encode_meta": encode_meta, **({"w": w} if variant == "hybrid" else {})}
+                extra = {"encode_meta": encode_meta}
+                if variant == "hybrid":
+                    extra["w"] = w
+                elif variant == "hybrid_q":
+                    extra["w"] = w_q
                 _record(cfg, run, variant, lang, split, extra, rows)
         w_sel = _read_json(results / "w_selection.json", {})
         w_sel[lang] = sel
         _write_json(results / "w_selection.json", w_sel)
+        w_sel_q = _read_json(results / "w_selection_q.json", {})
+        w_sel_q[lang] = sel_q
+        _write_json(results / "w_selection_q.json", w_sel_q)
         _save_rows(cfg, rows)
 
 

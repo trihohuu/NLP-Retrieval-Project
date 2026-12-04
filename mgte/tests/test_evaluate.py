@@ -37,3 +37,17 @@ def test_write_results_md_has_paper_column(tmp_path):
     assert (tmp_path / "results.csv").read_text(encoding="utf-8").splitlines()[0] == (
         "variant,split,lang,nDCG@10,Recall@10,Recall@100,MRR@10"
     )
+
+
+def test_write_results_quantized_rows(tmp_path):
+    rows = [
+        {"variant": v, "split": "test", "lang": "fr",
+         "nDCG@10": 88.0, "Recall@10": 0.0, "Recall@100": 0.0, "MRR@10": 0.0}
+        for v in ("sparse", "sparse_q", "hybrid_q")
+    ]
+    write_results(rows, tmp_path, {})
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "| sparse_q | 88.0 (paper 88.4, -0.4) |" in md
+    assert "| hybrid_q | 88.0 (paper 88.6, -0.6) |" in md
+    names = [line.split("|")[1].strip() for line in md.splitlines()[2:7]]
+    assert names == ["dense", "sparse", "hybrid", "sparse_q", "hybrid_q"]

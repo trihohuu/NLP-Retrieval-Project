@@ -52,17 +52,23 @@ def test_end_to_end_tiny(tiny_data, tmp_path):
     names = sorted(p.name for p in runs.glob("*.json"))
     expected = [
         f"{v}.{lang}.{split}.json"
-        for v in ("dense", "sparse", "hybrid")
+        for v in ("dense", "sparse", "hybrid", "sparse_q", "hybrid_q")
         for lang in ("fr", "hi")
         for split in ("dev", "test")
     ] + [f"rerank.{lang}.test.json" for lang in ("fr", "hi")]
     assert names == sorted(expected)
-    assert len(names) == 14
+    assert len(names) == 22
 
     results = cfg.work_dir / "results"
     rows = json.loads((results / "rows.json").read_text(encoding="utf-8"))
-    assert len(rows) == 14
-    assert set(json.loads((results / "w_selection.json").read_text(encoding="utf-8"))) == {"fr", "hi"}
+    assert len(rows) == 22
+    w_sel = json.loads((results / "w_selection.json").read_text(encoding="utf-8"))
+    w_sel_q = json.loads((results / "w_selection_q.json").read_text(encoding="utf-8"))
+    assert set(w_sel) == set(w_sel_q) == {"fr", "hi"}
+    assert set(w_sel_q["fr"]) == {"w", "grid", "at_edge", "extended"}
+    assert w_sel_q["fr"]["w"] in cfg.w_grid
+    hq = json.loads((runs / "hybrid_q.fr.test.json").read_text(encoding="utf-8"))["meta"]
+    assert hq["w"] == w_sel_q["fr"]["w"]
     sparse_fr = next(r for r in rows if (r["variant"], r["split"], r["lang"]) == ("sparse", "test", "fr"))
     assert sparse_fr["nDCG@10"] == pytest.approx(100.0)
     for name in ("results.csv", "results.md", "meta.json"):
@@ -75,6 +81,19 @@ def test_end_to_end_tiny(tiny_data, tmp_path):
             assert meta["encode_meta"]["base_revision"] == cfg.base_revision
     results_meta = json.loads((results / "meta.json").read_text(encoding="utf-8"))
     assert set(results_meta["encode_meta"]) == {"fr", "hi"}
+
+
+def test_stage_search_sparse_q_scores_are_quantized(tiny_data, tmp_path):
+    cfg = _cfg(tiny_data, tmp_path)
+    stage_encode(cfg, encoder=BagOfWordsEncoder())  # sparse = {từ: 1.0} -> lượng tử hóa thành 100.0
+    stage_search(cfg)
+    runs = cfg.work_dir / "runs"
+    s = json.loads((runs / "sparse.fr.test.json").read_text(encoding="utf-8"))["run"]
+    sq = json.loads((runs / "sparse_q.fr.test.json").read_text(encoding="utf-8"))["run"]
+    for qid in s:
+        assert [d for d, _ in sq[qid]] == [d for d, _ in s[qid]]
+        for (_, a), (_, b) in zip(s[qid], sq[qid]):
+            assert b == pytest.approx(a * 10_000)
 
 
 def test_stage_search_keeps_languages_separate(tiny_data, tmp_path):

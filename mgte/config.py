@@ -9,6 +9,8 @@ PAPER_NDCG10: dict[str, dict[str, float]] = {
     "dense": {"fr": 76.2, "hi": 45.2, "ko": 46.7},
     "sparse": {"fr": 88.4, "hi": 61.0, "ko": 64.2},
     "hybrid": {"fr": 88.6, "hi": 61.6, "ko": 64.6},
+    "sparse_q": {"fr": 88.4, "hi": 61.0, "ko": 64.2},  # cùng số paper với sparse
+    "hybrid_q": {"fr": 88.6, "hi": 61.6, "ko": 64.6},  # cùng số paper với hybrid
     "rerank": {"fr": 89.6, "hi": 67.8, "ko": 71.1},
 }
 
