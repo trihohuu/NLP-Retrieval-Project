@@ -1,6 +1,6 @@
 import numpy as np
 
-from mgte.sparse import build_id_to_str, skip_ids_of, sparse_scores, token_weights_to_dict
+from mgte.sparse import build_id_to_str, quantize, skip_ids_of, sparse_scores, token_weights_to_dict
 
 
 def test_token_weights_max_and_skip():
@@ -54,3 +54,20 @@ def test_tokenizer_helpers_with_fake_tokenizer():
     tok = _FakeTok()
     assert build_id_to_str(tok) == ["<s>", "<pad>", "x", "y", "</s>"]
     assert skip_ids_of(tok) == {0, 1, 4}
+
+
+def test_quantize_ceil_values():
+    out = quantize([{"a": 0.5, "b": 0.0123, "c": 1e-6, "d": 2.0}, {}])
+    assert out == [{"a": 50.0, "b": 2.0, "c": 1.0, "d": 200.0}, {}]
+
+
+def test_quantize_does_not_mutate_input():
+    vecs = [{"a": 0.5}]
+    quantize(vecs)
+    assert vecs == [{"a": 0.5}]
+
+
+def test_quantize_then_scores_are_integer_dot():
+    q = quantize([{"a": 0.011, "b": 0.5}])               # a->2, b->50
+    d = quantize([{"a": 0.02}, {"b": 0.031, "x": 1.0}])  # a->2 ; b->4
+    np.testing.assert_allclose(sparse_scores(q, d), [[4.0, 200.0]])

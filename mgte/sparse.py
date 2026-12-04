@@ -1,3 +1,4 @@
+import math
 from typing import Sequence
 
 import numpy as np
@@ -32,6 +33,15 @@ def build_id_to_str(tokenizer) -> list[str]:
 def skip_ids_of(tokenizer) -> set[int]:
     ids = (tokenizer.cls_token_id, tokenizer.eos_token_id, tokenizer.pad_token_id, tokenizer.unk_token_id)
     return {int(i) for i in ids if i is not None}
+
+
+def quantize(vecs: list[SparseVec]) -> list[SparseVec]:
+    """Lượng tử hóa trọng số sparse: w -> ceil(w * 100), trả list dict mới (không sửa đầu vào).
+
+    Theo dòng comment trong gte_embedding.py và FlagEmbedding MLDR (int(np.ceil(value * 100))), spec 5.6b.
+    Dùng ceil nên trọng số dương rất nhỏ (vd 1e-6) vẫn thành 1.0.
+    """
+    return [{tok: float(math.ceil(w * 100)) for tok, w in v.items()} for v in vecs]
 
 
 def _to_csr(vecs: list[SparseVec], vocab: dict[str, int]) -> csr_matrix:
