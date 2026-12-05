@@ -14,7 +14,7 @@ from unittest.mock import patch
 import numpy as np
 
 import encode
-from data import iter_docs, queries
+from data import LANGUAGES, iter_docs, queries
 from fusion import fuse
 from run import make_fixture
 from search import quantize, search_dense, search_sparse
@@ -37,6 +37,8 @@ class OfficialParityTests(unittest.TestCase):
         from pyserini.search import faiss as pyserini_faiss
         import torch
 
+        language = os.environ.get("BGE_M3_PARITY_LANGUAGE", "hi")
+        self.assertIn(language, LANGUAGES)
         self.assertTrue(torch.cuda.is_available(), "Run official parity on a CUDA GPU")
         self.assertEqual(torch.cuda.device_count(), 1, "Select one GPU with CUDA_VISIBLE_DEVICES")
         checkout = Path(os.environ["BGE_M3_OFFICIAL_ROOT"]).resolve()
@@ -54,17 +56,17 @@ class OfficialParityTests(unittest.TestCase):
 
         output_root = Path("artifacts/parity").resolve()
         output_root.mkdir(parents=True, exist_ok=True)
-        out = Path(tempfile.mkdtemp(prefix="hi-", dir=output_root))
+        out = Path(tempfile.mkdtemp(prefix=f"{language}-", dir=output_root))
         print(f"Parity artifacts: {out}", flush=True)
         fixture = out / "fixture"
         data = Path(os.environ.get("BGE_M3_DATA", "../clean_data"))
-        make_fixture(data, fixture, "hi", ["dev"])
-        docs = list(iter_docs(fixture, "hi"))
-        query_text = queries(fixture, "hi", "dev")
+        make_fixture(data, fixture, language, ["dev"])
+        docs = list(iter_docs(fixture, language))
+        query_text = queries(fixture, language, "dev")
         checkpoint = encode.download_checkpoint(Path("artifacts/models"))
         self.assertEqual(encode._versions().get("FlagEmbedding_commit"), FLAG_COMMIT)
 
-        cache = encode.build_cache(fixture, "hi", checkpoint, out / "cache", document_batch_size=1)
+        cache = encode.build_cache(fixture, language, checkpoint, out / "cache", document_batch_size=1)
         encoded = list(encode.encode_queries(query_text.items(), checkpoint=checkpoint, query_batch_size=1))
         ids = json.loads((cache / "docids.json").read_text(encoding="utf-8"))
         matrix = np.load(cache / "dense.npy", allow_pickle=False)
@@ -101,7 +103,9 @@ class OfficialParityTests(unittest.TestCase):
             return subprocess.run([sys.executable, *args], check=True).returncode
 
         with patch("os.system", side_effect=checked_command):
-            sparse_search["generate_index"]("hi", reference_dir / "corpus", reference_dir / "index", threads=1)
+            sparse_search["generate_index"](
+                language, reference_dir / "corpus", reference_dir / "index", threads=1,
+            )
             sparse_search["search_and_save_results"](
                 reference_dir / "index", reference_dir / "query_embd.tsv",
                 out / "official-sparse.trec", threads=1, hits=k,

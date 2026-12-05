@@ -1,8 +1,31 @@
 # BGE-M3 trên Kaggle
 
+## Kết quả MLDR
+
+Ba lượt full dùng cùng checkpoint BGE-M3 và giới hạn 8192 token mỗi tài liệu. Bảng ghi nDCG@10 trên tập test theo dạng **kết quả tái lập / kết quả paper**, trên thang 0–100. [Paper v5, Table 3](https://arxiv.org/html/2402.03216v5#S4.T3)
+
+| Ngôn ngữ | Dense | Sparse | Hybrid (Dense + Sparse) |
+|---|---:|---:|---:|
+| [Hindi](artifacts/hindi/runs/full-20261203T180231-83511f47/paper-comparison.md) | 40.70 / 40.70 | 49.66 / 49.60 | **52.24** / 52.30 |
+| [Korean](artifacts/korean/runs/full-20261204T041944-730a79c8/paper-comparison.md) | 42.66 / 42.90 | 47.69 / 47.90 | **52.84** / 53.10 |
+| [French](artifacts/french/runs/full-20261204T084947-5f9de3cc/paper-comparison.md) | 73.85 / 73.80 | 82.58 / 82.70 | **84.26** / 84.20 |
+| Trung bình ba ngôn ngữ | 52.40 / 52.47 | 59.98 / 60.07 | **63.11** / 63.20 |
+
+Sai lệch lớn nhất là 0.26 điểm nDCG@10. Hybrid đạt điểm cao nhất ở cả ba ngôn ngữ.
+
+### Đối chiếu với script chính thức
+
+Lượt parity trên 24 tài liệu và 4 truy vấn Hindi dev khớp document ID và thứ hạng top 3 ở cả ba phương thức. Sai lệch điểm dưới đây được tính từ các file TREC đã ghi.
+
+| Phương thức | Vị trí khớp ID và hạng | Sai lệch điểm tối đa |
+|---|---:|---:|
+| Dense | 12/12 | 0.000001 |
+| Sparse | 12/12 | 0 |
+| Hybrid | 12/12 | 0 |
+
 ## Chuẩn bị notebook
 
-Bạn có thể import [kaggle_run.ipynb](notebook/kaggle_run.ipynb) vào Kaggle. Notebook có sẵn các cell setup, test, smoke, parity, pilot, full và xuất cache. Đổi công tắc ở từng cell khi muốn chạy bước đó.
+Import [kaggle_run.ipynb](notebook/kaggle_run.ipynb) vào Kaggle. Chọn `RUN_MODE` và `LANGUAGE` ở cell đầu. Ví dụ, dùng `RUN_MODE = "full"` và `LANGUAGE = "fr"` để chạy French trên dev và test. Full và parity tự tạo ZIP trong Output. Pilot dùng bộ mẫu Hindi.
 
 Tạo Kaggle Notebook trống, bật Internet và chọn GPU. Gắn một private Dataset có thư mục dự án. Giữ `bge_m3/`, `clean_data/` và `loadDF_and_gradeYpred.ipynb` cạnh nhau. Giải nén hoặc chép vào `/kaggle/working` để cache và kết quả ghi được.
 
