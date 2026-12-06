@@ -1,0 +1,299 @@
+[
+  {
+    "variant": "dense",
+    "split": "dev",
+    "lang": "fr",
+    "nDCG@10": 74.09346076156498,
+    "Recall@10": 82.5,
+    "Recall@100": 93.0,
+    "MRR@10": 71.37757936507937
+  },
+  {
+    "variant": "sparse",
+    "split": "dev",
+    "lang": "fr",
+    "nDCG@10": 88.71831956802433,
+    "Recall@10": 93.5,
+    "Recall@100": 98.0,
+    "MRR@10": 87.15833333333335
+  },
+  {
+    "variant": "hybrid",
+    "split": "dev",
+    "lang": "fr",
+    "nDCG@10": 82.78054015721517,
+    "Recall@10": 89.5,
+    "Recall@100": 97.0,
+    "MRR@10": 80.59007936507936
+  },
+  {
+    "variant": "sparse_q",
+    "split": "dev",
+    "lang": "fr",
+    "nDCG@10": 88.71110212746345,
+    "Recall@10": 93.5,
+    "Recall@100": 98.0,
+    "MRR@10": 87.15138888888889
+  },
+  {
+    "variant": "hybrid_q",
+    "split": "dev",
+    "lang": "fr",
+    "nDCG@10": 88.71110212746345,
+    "Recall@10": 93.5,
+    "Recall@100": 98.0,
+    "MRR@10": 87.15138888888889
+  },
+  {
+    "variant": "dense",
+    "split": "test",
+    "lang": "fr",
+    "nDCG@10": 76.19025661190204,
+    "Recall@10": 86.0,
+    "Recall@100": 94.5,
+    "MRR@10": 73.00198412698413
+  },
+  {
+    "variant": "sparse",
+    "split": "test",
+    "lang": "fr",
+    "nDCG@10": 87.73377231434898,
+    "Recall@10": 94.5,
+    "Recall@100": 97.5,
+    "MRR@10": 85.55059523809523
+  },
+  {
+    "variant": "hybrid",
+    "split": "test",
+    "lang": "fr",
+    "nDCG@10": 83.47182036537923,
+    "Recall@10": 91.5,
+    "Recall@100": 97.0,
+    "MRR@10": 80.84642857142856
+  },
+  {
+    "variant": "sparse_q",
+    "split": "test",
+    "lang": "fr",
+    "nDCG@10": 87.75568418976843,
+    "Recall@10": 94.5,
+    "Recall@100": 97.5,
+    "MRR@10": 85.57559523809523
+  },
+  {
+    "variant": "hybrid_q",
+    "split": "test",
+    "lang": "fr",
+    "nDCG@10": 87.76461841804225,
+    "Recall@10": 94.5,
+    "Recall@100": 97.5,
+    "MRR@10": 85.58452380952382
+  },
+  {
+    "variant": "dense",
+    "split": "dev",
+    "lang": "hi",
+    "nDCG@10": 46.273155113981694,
+    "Recall@10": 57.0,
+    "Recall@100": 79.5,
+    "MRR@10": 42.88353174603174
+  },
+  {
+    "variant": "sparse",
+    "split": "dev",
+    "lang": "hi",
+    "nDCG@10": 59.12660908030505,
+    "Recall@10": 69.5,
+    "Recall@100": 83.0,
+    "MRR@10": 55.7888888888889
+  },
+  {
+    "variant": "hybrid",
+    "split": "dev",
+    "lang": "hi",
+    "nDCG@10": 55.563374569248644,
+    "Recall@10": 68.0,
+    "Recall@100": 83.5,
+    "MRR@10": 51.66250000000001
+  },
+  {
+    "variant": "sparse_q",
+    "split": "dev",
+    "lang": "hi",
+    "nDCG@10": 59.297944178285405,
+    "Recall@10": 69.5,
+    "Recall@100": 83.0,
+    "MRR@10": 56.0263888888889
+  },
+  {
+    "variant": "hybrid_q",
+    "split": "dev",
+    "lang": "hi",
+    "nDCG@10": 59.328183801295516,
+    "Recall@10": 69.5,
+    "Recall@100": 83.0,
+    "MRR@10": 56.05753968253969
+  },
+  {
+    "variant": "dense",
+    "split": "test",
+    "lang": "hi",
+    "nDCG@10": 45.14004169037389,
+    "Recall@10": 57.5,
+    "Recall@100": 84.0,
+    "MRR@10": 41.26230158730159
+  },
+  {
+    "variant": "sparse",
+    "split": "test",
+    "lang": "hi",
+    "nDCG@10": 59.74737393852549,
+    "Recall@10": 71.0,
+    "Recall@100": 90.0,
+    "MRR@10": 56.20873015873014
+  },
+  {
+    "variant": "hybrid",
+    "split": "test",
+    "lang": "hi",
+    "nDCG@10": 54.25657398123719,
+    "Recall@10": 68.5,
+    "Recall@100": 89.0,
+    "MRR@10": 49.859920634920634
+  },
+  {
+    "variant": "sparse_q",
+    "split": "test",
+    "lang": "hi",
+    "nDCG@10": 59.68190906173977,
+    "Recall@10": 71.0,
+    "Recall@100": 90.0,
+    "MRR@10": 56.12539682539681
+  },
+  {
+    "variant": "hybrid_q",
+    "split": "test",
+    "lang": "hi",
+    "nDCG@10": 59.53737664858082,
+    "Recall@10": 70.5,
+    "Recall@100": 90.0,
+    "MRR@10": 56.07539682539682
+  },
+  {
+    "variant": "dense",
+    "split": "dev",
+    "lang": "ko",
+    "nDCG@10": 48.38710599539497,
+    "Recall@10": 62.0,
+    "Recall@100": 85.0,
+    "MRR@10": 44.11845238095239
+  },
+  {
+    "variant": "sparse",
+    "split": "dev",
+    "lang": "ko",
+    "nDCG@10": 67.13026825325169,
+    "Recall@10": 76.0,
+    "Recall@100": 87.5,
+    "MRR@10": 64.26309523809523
+  },
+  {
+    "variant": "hybrid",
+    "split": "dev",
+    "lang": "ko",
+    "nDCG@10": 61.1856663827027,
+    "Recall@10": 74.0,
+    "Recall@100": 90.5,
+    "MRR@10": 57.12658730158731
+  },
+  {
+    "variant": "sparse_q",
+    "split": "dev",
+    "lang": "ko",
+    "nDCG@10": 67.18025278427825,
+    "Recall@10": 76.0,
+    "Recall@100": 88.0,
+    "MRR@10": 64.32142857142856
+  },
+  {
+    "variant": "hybrid_q",
+    "split": "dev",
+    "lang": "ko",
+    "nDCG@10": 67.21491450524155,
+    "Recall@10": 76.0,
+    "Recall@100": 88.0,
+    "MRR@10": 64.36309523809524
+  },
+  {
+    "variant": "dense",
+    "split": "test",
+    "lang": "ko",
+    "nDCG@10": 46.732539500428835,
+    "Recall@10": 60.5,
+    "Recall@100": 80.5,
+    "MRR@10": 42.326190476190476
+  },
+  {
+    "variant": "sparse",
+    "split": "test",
+    "lang": "ko",
+    "nDCG@10": 61.63946955072569,
+    "Recall@10": 74.0,
+    "Recall@100": 84.5,
+    "MRR@10": 57.779563492063495
+  },
+  {
+    "variant": "hybrid",
+    "split": "test",
+    "lang": "ko",
+    "nDCG@10": 57.68595201977173,
+    "Recall@10": 71.0,
+    "Recall@100": 86.5,
+    "MRR@10": 53.503174603174614
+  },
+  {
+    "variant": "sparse_q",
+    "split": "test",
+    "lang": "ko",
+    "nDCG@10": 61.79162327350191,
+    "Recall@10": 74.5,
+    "Recall@100": 84.5,
+    "MRR@10": 57.83373015873016
+  },
+  {
+    "variant": "hybrid_q",
+    "split": "test",
+    "lang": "ko",
+    "nDCG@10": 61.96443218859754,
+    "Recall@10": 74.5,
+    "Recall@100": 85.0,
+    "MRR@10": 58.04900793650793
+  },
+  {
+    "variant": "rerank",
+    "split": "test",
+    "lang": "fr",
+    "nDCG@10": 90.19747091513811,
+    "Recall@10": 94.5,
+    "Recall@100": 97.0,
+    "MRR@10": 88.80952380952381
+  },
+  {
+    "variant": "rerank",
+    "split": "test",
+    "lang": "hi",
+    "nDCG@10": 69.32738900088303,
+    "Recall@10": 76.0,
+    "Recall@100": 89.0,
+    "MRR@10": 67.22281746031746
+  },
+  {
+    "variant": "rerank",
+    "split": "test",
+    "lang": "ko",
+    "nDCG@10": 74.76340992688606,
+    "Recall@10": 81.0,
+    "Recall@100": 86.5,
+    "MRR@10": 72.7561507936508
+  }
+]

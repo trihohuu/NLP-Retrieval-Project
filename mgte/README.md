@@ -4,9 +4,9 @@
 
 Reproduce Table 18 (MLDR, nDCG@10) của paper mGTE (EMNLP 2024 Industry) bằng **checkpoint của tác giả, không train**, trên `clean_data` của nhóm, riêng cho fr/hi/ko. Kết quả dùng để đối chiếu với model của teammate và nộp giảng viên.
 
-- Bốn biến thể như Table 18: Dense, Sparse, Dense+Sparse (hybrid), Dense+Sparse -> Reranker.
+- Bốn biến thể như Table 18: Dense, Sparse, Dense+Sparse (hybrid), Dense+Sparse -> Reranker. Thêm hai biến thể lượng tử hóa `sparse_q`/`hybrid_q` (spec 5.6b).
 - Mọi chạy truy hồi riêng theo từng ngôn ngữ.
-- Thiết kế: `docs/2026-12-03-mgte-pipeline-design.md`. Kế hoạch: `docs/plans/2026-12-03-mgte-pipeline-plan.md`.
+- Thiết kế: `docs/2026-12-03-mgte-pipeline-design.md`. Kế hoạch: `docs/plans/2026-12-03-mgte-pipeline-plan.md`, `docs/plans/2026-12-04-quantized-sparse-plan.md`.
 
 Phiên bản pin:
 
@@ -132,33 +132,44 @@ Kiểm tra theo thứ tự:
 1. Head có load đủ không (`sanity.json`, mục 5.2 của spec).
 2. Độ dài cắt thực tế có phải 8192.
 3. Cách gộp sparse theo **chuỗi token đã decode** (lấy max khi trùng), không theo token id.
-4. `clean_data` có khác MLDR gốc không (query/doc đã bị làm sạch; ví dụ một query dev bắt đầu bằng "complex au fil du temps." trông như bị dính văn bản).
+4. `clean_data` có khác MLDR gốc không (query/doc đã bị làm sạch; ví dụ một query dev bắt đầu bằng "complex au fil du temps." trông như bị dính văn bản). **Đã kiểm (spec 5.10, 2026-12-04):** `clean_data` fr/hi/ko giống hệt `Shitao/MLDR` @ `d67138e705d963e346253a80e59676ddb418810a` (cùng docid, doc, query dev/test, qrels), nên lệch so với paper không do dữ liệu.
 
 ## 9. Commit gì
 
-- Commit: code, README, `results/` (`results.csv`, `results.md`, `w_selection.json`, `rows.json`) và run file **test** (`mgte/results/runs/`).
-- **Không commit** cache lớn: `encode/` (`*.npz`), `rerank_cache/`, `work/` (đã có trong `.gitignore`).
+- Commit: code, README, `mgte/results/` (`results.csv`, `results.md`, `rows.json`, `meta.json`, `w_selection.json`, `w_selection_q.json`), run file **test** `mgte/results/runs/*.test.json` và `mgte/sanity.json` (bằng chứng cổng sanity đã qua).
+- Run file dev `*.dev.json` **không** commit (nằm trong output Kaggle).
+- **Không commit** cache lớn: `encode/` (`*.npz`), `rerank_cache/`, `work/`, và `results.zip` (output Kaggle, đã có trong `.gitignore`).
 
-## 10. Kết quả (điền sau khi chạy)
+## 10. Kết quả
 
-nDCG@10 trên **test**. Số paper là Table 18.
+nDCG@10 trên **test**, lần chạy 2026-12-04/05 trên Kaggle (Tesla T4). Số paper là Table 18. Nguồn: `results/results.md`, `results/rows.json`.
 
 | Biến thể | fr (mình) | fr (paper) | hi (mình) | hi (paper) | ko (mình) | ko (paper) |
 |---|---|---|---|---|---|---|
-| Dense | | 76.2 | | 45.2 | | 46.7 |
-| Sparse | | 88.4 | | 61.0 | | 64.2 |
-| Dense+Sparse | | 88.6 | | 61.6 | | 64.6 |
-| + Reranker | | 89.6 | | 67.8 | | 71.1 |
-| Sparse_q | | 88.4 | | 61.0 | | 64.2 |
-| Hybrid_q | | 88.6 | | 61.6 | | 64.6 |
+| Dense | 76.2 | 76.2 | 45.1 | 45.2 | 46.7 | 46.7 |
+| Sparse | 87.7 | 88.4 | 59.7 | 61.0 | 61.6 | 64.2 |
+| Dense+Sparse | 83.5 | 88.6 | 54.3 | 61.6 | 57.7 | 64.6 |
+| + Reranker | 90.2 | 89.6 | 69.3 | 67.8 | 74.8 | 71.1 |
+| Sparse_q | 87.8 | 88.4 | 59.7 | 61.0 | 61.8 | 64.2 |
+| Hybrid_q | 87.8 | 88.6 | 59.5 | 61.6 | 62.0 | 64.6 |
+
+- Dense+Sparse và + Reranker là bản theo spec gốc (sparse thang float). Reranker lấy top-100 của Dense+Sparse này (Recall@100 trên test: fr 97.0, hi 89.0, ko 86.5).
+- Sparse_q/Hybrid_q là biến thể lượng tử hóa `ceil(w·100)` (spec 5.6b). Ở thang float, điểm sparse quá nhỏ so với lưới w của paper nên Dense+Sparse thấp hơn paper 5.1 / 7.3 / 6.9 điểm (fr / hi / ko). Khi lượng tử hóa, Hybrid_q lệch paper -0.8 / -2.1 / -2.6 và Sparse lệch -0.7 / -1.3 / -2.6; phần lớn lệch còn lại đến từ Sparse. Ngoài ra paper có Hybrid cao hơn Sparse 0.2–0.6 điểm, còn của mình Hybrid_q − Sparse_q chỉ từ -0.1 đến +0.2 (hi: Hybrid_q 59.5 thấp hơn Sparse 59.7).
+- + Reranker cao hơn Table 18 ở cả ba ngôn ngữ (+0.6 / +1.5 / +3.7); xem mục 7.
 
 w đã chọn trên dev (từ `results/w_selection.json`, và `results/w_selection_q.json` cho hybrid_q):
 
 | | fr | hi | ko |
 |---|---|---|---|
-| w (hybrid) | | | |
-| w (hybrid_q) | | | |
+| w (hybrid) | 0.01 | 0.01 | 0.01 |
+| w (hybrid_q) | 0.001 | 0.001 | 0.001 |
 
-Ghi chú lưới mở rộng (nếu w rơi biên): _chưa có_
+Ghi chú lưới mở rộng (chỉ chạy trên dev, không thay kết quả chính). Cả sáu lựa chọn đều rơi biên:
 
-Meta lần chạy (SHA model, transformers, torch, GPU): _điền từ `results/meta.json`_
+- **hybrid** (biên 0.01), nDCG@10 dev tại w = 0.01 / 0.02 / 0.03: fr 82.8 / 85.2 / 86.7; hi 55.6 / 59.0 / 60.3; ko 61.2 / 66.0 / 67.4. Điểm còn tăng ngoài lưới, nghĩa là lưới của paper không hợp với sparse thang float.
+- **hybrid_q** (biên 0.001), nDCG@10 dev tại w = 0.0003 / 0.0005 / 0.001: fr 88.7 / 88.7 / 88.7; hi 59.1 / 59.1 / 59.3; ko 67.3 / 67.2 / 67.2. Gần như phẳng: với thang lượng tử hóa, dense chủ yếu chỉ phá hòa, nên Hybrid_q ≈ Sparse_q. Riêng fr, mọi w (cả 6 giá trị trong lưới lẫn 4 giá trị mở rộng) đều cho cùng nDCG@10 dev 88.7, nên w = 0.001 chỉ do quy tắc hòa (lấy w nhỏ nhất), không phải điểm tối ưu thật.
+
+Meta lần chạy (từ `results/meta.json` và meta của run file):
+
+- `Alibaba-NLP/gte-multilingual-base` @ `6dde5e2ebcac02a5459a3cf310346901fa1dc8ff`, `Alibaba-NLP/gte-multilingual-reranker-base` @ `9ba3cad4568fc0c9299265c963d1eb11df23840d`, native (không `trust_remote_code`).
+- transformers 5.18.0, torch 2.11.0+cu130, GPU Tesla T4 (encode và rerank). Stage search chạy trên CPU (torch 2.11.0+cpu), không ảnh hưởng điểm.

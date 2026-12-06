@@ -2,3 +2,4 @@ __pycache__/
 work/
 *.npz
 rerank_cache/
+results.zip
