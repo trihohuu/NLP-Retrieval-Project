@@ -135,6 +135,23 @@ Phép thử trên run file có sẵn (hợp top-100, w nhân 10⁴, chọn trên
 
 **Không làm:** không dùng Lucene/Pyserini (vẫn tính chính xác trên mọi doc), không chia điểm cho 10⁴ (phép chia đó tương đương nhân w lên 10⁴, nằm ngoài khoảng paper).
 
+### 5.6c Biến thể sparse gộp theo token id (bổ sung 2026-12-10)
+**Lý do.** Sau 5.6b, Sparse vẫn lệch paper (test `sparse_q` fr/hi/ko 87.8 / 59.7 / 61.8 so với 88.4 / 61.0 / 64.2), và lệch tăng dần fr < hi < ko. Dense khớp paper tới ±0.1, nên hidden state đã đúng; sparse head chỉ là linear + ReLU trên hidden state đó, vì vậy lệch nằm ở khâu xử lý sau.
+- Đã loại (2026-12-10, chạy CPU trên cache): giả lập Pyserini `--impact --pretokenized` (bỏ key rỗng `''` sinh từ token `▁` đứng riêng). Test sparse chỉ đổi 0 / +0.04 / +0.56, dev lẫn lộn (fr −0.13, hi +0.06, ko −0.13), nên không dùng.
+- Nghi vấn còn lại: code eval MLDR của BGE-M3 (`BGEM3FlagModel._process_token_weights`, mà pipeline FlagEmbedding `research/C_MTEB/MLDR/sparse_retrieval` dùng) gộp theo **`str(token_id)`**, tức `▁X` và `X` là hai term khác nhau. Mục 5.5 gộp theo chuỗi đã decode nên hai token này thành một (lấy max). Cache hiện tại không giữ token id nên phải encode lại.
+
+**Thiết kế.**
+- Encode: trong **cùng một lần** forward, ngoài vector sparse theo chuỗi decode (5.5, giữ nguyên) còn sinh thêm `sparse_id`: cùng trọng số ReLU(logit), cùng bỏ CLS/EOS/PAD/UNK và trọng số ≤ 0, nhưng key là `str(token_id)`, trùng id thì lấy max. Cache chunk ghi thêm `sparse_id_json`; chunk thiếu key này coi như chưa xong (encode lại), để không trộn cache cũ và mới.
+- `sparse_id`: lượng tử hóa `ceil(w·100)` cho cả query và doc (như 5.6b và BGE-M3), điểm là tích vô hướng.
+- `hybrid_id`: `1·dense + w·sparse_id` trên mọi doc, cùng lưới w của paper, chọn trên **dev** riêng từng ngôn ngữ, hòa lấy w nhỏ nhất, lưới mở rộng chỉ ghi chú. w ghi vào `w_selection_id.json`.
+- Sáu biến thể cũ giữ nguyên cách tính. Vì encode lại, số của chúng được tính lại từ cache mới; dự kiến trùng số cũ (chỉ khác nhiễu fp16), nếu khác thì ghi lại.
+- Rerank vẫn lấy ứng viên từ `hybrid`. Đổi nguồn ứng viên do người dùng quyết định sau.
+- Bảng kết quả thêm hai hàng `sparse_id`, `hybrid_id`, so với số paper của Sparse và Dense+Sparse.
+
+**Quy tắc chọn bản chính (chốt trước khi xem test).** Bản sparse/hybrid đưa vào báo cáo chính là cặp có **trung bình nDCG@10 dev của sparse trên 3 ngôn ngữ cao hơn** giữa `_q` và `_id`; hòa thì giữ `_q`. Số test của cả hai cặp đều báo đúng như chạy ra.
+
+**Không làm:** không chỉnh bất kỳ tham số nào theo test; không đổi max_length hay nguồn ứng viên của reranker để kéo số về gần paper.
+
 ### 5.7 Rerank
 - Đầu vào: top-100 của Dense+Sparse; cặp (query, doc), `max_length=8192`, fp16, batch theo độ dài. Điểm = logit; sắp lại 100 ứng viên.
 - **Chỉ chạy trên test** (reranker không có tham số cần chỉnh trên dev). 600 query × 100 = 60k cặp ở ~8k token → ước tính vài giờ trên T4.
@@ -172,6 +189,7 @@ Kiểm tra theo thứ tự: (1) head có load đủ không (5.2); (2) độ dài
 **Đã kiểm (2026-12-04):**
 - Mục (4) **loại trừ**: `clean_data` fr/hi/ko giống hệt `Shitao/MLDR` @ `d67138e705d963e346253a80e59676ddb418810a`, gồm cùng docid, cùng nội dung doc (so sha1), cùng query dev/test, cùng positives/qrels.
 - Lệch Hybrid được xử lý ở 5.6b.
+- (2026-12-10) Bỏ key rỗng kiểu Pyserini không thu hẹp lệch Sparse; thử gộp theo token id ở 5.6c.
 
 ## 6. Để lại cho người làm
 - Kích thước batch cụ thể theo độ dài, kích thước chunk cache.
