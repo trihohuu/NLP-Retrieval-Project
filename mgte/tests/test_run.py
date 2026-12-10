@@ -15,7 +15,7 @@ class BagOfWordsEncoder:
 
     def encode(self, texts):
         dense = np.zeros((len(texts), 16), dtype=np.float32)
-        sparse = []
+        sparse, sparse_id = [], []
         for i, text in enumerate(texts):
             words = text.split()
             for w in words:
@@ -24,7 +24,8 @@ class BagOfWordsEncoder:
             if norm > 0:
                 dense[i] /= norm
             sparse.append({w: 1.0 for w in words})
-        return dense, sparse
+            sparse_id.append({f"id:{w}": 2.0 for w in words})
+        return dense, sparse, sparse_id
 
 
 def _cfg(tiny_data, tmp_path):

@@ -30,6 +30,11 @@ def build_id_to_str(tokenizer) -> list[str]:
     return [tokenizer.decode([i]) for i in range(len(tokenizer))]
 
 
+def build_id_keys(n: int) -> list[str]:
+    """Khóa theo id token (spec 5.6c): id i -> str(i), không qua decode nên không gộp các id cùng chuỗi."""
+    return [str(i) for i in range(n)]
+
+
 def skip_ids_of(tokenizer) -> set[int]:
     ids = (tokenizer.cls_token_id, tokenizer.eos_token_id, tokenizer.pad_token_id, tokenizer.unk_token_id)
     return {int(i) for i in ids if i is not None}

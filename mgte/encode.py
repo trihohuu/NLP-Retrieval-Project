@@ -12,8 +12,8 @@ from mgte.sparse import SparseVec
 
 
 class Encoder(Protocol):
-    def encode(self, texts: list[str]) -> tuple[np.ndarray, list[SparseVec]]:
-        """Trả về (dense float32 [n, dim] đã normalize, list sparse dict dài n)."""
+    def encode(self, texts: list[str]) -> tuple[np.ndarray, list[SparseVec], list[SparseVec]]:
+        """Trả về (dense float32 [n, dim] đã normalize, sparse khóa theo chuỗi decode, sparse khóa theo id token), mỗi list dài n."""
         ...
 
 
@@ -22,17 +22,18 @@ def _chunk_path(out_dir: Path, i: int) -> Path:
 
 
 def _chunk_done(path: Path, expected_ids: list[str]) -> bool:
-    """True nếu file đọc được và ids khớp đúng thứ tự; file hỏng coi như không khớp."""
+    """True nếu file đọc được, ids khớp đúng thứ tự và có sparse_id_json; file hỏng hoặc chunk cũ (trước spec 5.6c) coi như không khớp."""
     if not path.exists():
         return False
     try:
         with np.load(path, allow_pickle=False) as z:
-            return z["ids"].tolist() == expected_ids
+            return z["ids"].tolist() == expected_ids and "sparse_id_json" in z.files
     except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
         return False
 
 
-def _write_chunk(path: Path, ids: list[str], dense: np.ndarray, sparse: list[SparseVec]) -> None:
+def _write_chunk(path: Path, ids: list[str], dense: np.ndarray, sparse: list[SparseVec], sparse_id: list[SparseVec]
+) -> None:
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "wb") as f:  # mở file tự tay: np.savez_compressed(path) sẽ tự thêm ".npz" vào đường dẫn
         np.savez_compressed(
@@ -40,6 +41,7 @@ def _write_chunk(path: Path, ids: list[str], dense: np.ndarray, sparse: list[Spa
             ids=np.array(ids, dtype=str),
             dense=dense.astype(np.float16),
             sparse_json=np.array(json.dumps(sparse)),
+            sparse_id_json=np.array(json.dumps(sparse_id)),
         )
     os.replace(tmp, path)
 
@@ -55,8 +57,8 @@ def encode_collection(
         path = _chunk_path(out_dir, i)
         if _chunk_done(path, ids[sl]):
             continue
-        dense, sparse = encoder.encode(texts[sl])
-        _write_chunk(path, ids[sl], dense, sparse)
+        dense, sparse, sparse_id = encoder.encode(texts[sl])
+        _write_chunk(path, ids[sl], dense, sparse, sparse_id)
         print(f"{datetime.now().isoformat(timespec='seconds')} {out_dir} chunk {i + 1}/{n_chunks}: {len(ids[sl])} items", flush=True)
     # chunk cũ từ lần chạy với chunk_size/collection khác sẽ làm load_encoded trùng/thừa id
     for p in out_dir.glob("chunk_*.npz"):
@@ -64,13 +66,15 @@ def encode_collection(
             p.unlink()
 
 
-def load_encoded(out_dir: Path) -> tuple[list[str], np.ndarray, list[SparseVec]]:
+def load_encoded(out_dir: Path) -> tuple[list[str], np.ndarray, list[SparseVec], list[SparseVec]]:
     ids: list[str] = []
     dense: list[np.ndarray] = []
     sparse: list[SparseVec] = []
+    sparse_id: list[SparseVec] = []
     for p in sorted(Path(out_dir).glob("chunk_*.npz")):
         with np.load(p, allow_pickle=False) as z:
             ids.extend(z["ids"].tolist())
             dense.append(z["dense"].astype(np.float32))
             sparse.extend(json.loads(str(z["sparse_json"])))
-    return ids, np.concatenate(dense, axis=0), sparse
+            sparse_id.extend(json.loads(str(z["sparse_id_json"])))
+    return ids, np.concatenate(dense, axis=0), sparse, sparse_id

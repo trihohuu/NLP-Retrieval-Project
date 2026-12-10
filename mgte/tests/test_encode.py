@@ -19,7 +19,7 @@ class CountingEncoder:
         for k, t in enumerate(texts):
             v = np.array([(sum(map(ord, t)) + j + 1) % 7 + 1 for j in range(DIM)], dtype=np.float32)
             dense[k] = v / np.linalg.norm(v)
-        return dense, [{t: 1.0} for t in texts]
+        return dense, [{t: 1.0} for t in texts], [{f"#{t}": 2.0} for t in texts]
 
 
 def _data(n):
@@ -33,12 +33,13 @@ def test_encode_roundtrip(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "chunk_00000.npz", "chunk_00001.npz", "chunk_00002.npz"
     ]
-    out_ids, dense, sparse = load_encoded(tmp_path)
+    out_ids, dense, sparse, sparse_id = load_encoded(tmp_path)
     assert out_ids == ids
     assert dense.shape == (5, DIM)
     assert dense.dtype == np.float32
     assert sparse == [{t: 1.0} for t in texts]
-    expected, _ = CountingEncoder().encode(texts)
+    assert sparse_id == [{f"#{t}": 2.0} for t in texts]
+    expected, _, _ = CountingEncoder().encode(texts)
     np.testing.assert_allclose(dense, expected, atol=1e-3)
 
 
@@ -63,12 +64,13 @@ def test_resume_ignores_tmp_and_mismatched_chunks(tmp_path):
         ids=np.array(["other-0", "other-1"], dtype=str),
         dense=np.zeros((2, DIM), dtype=np.float16),
         sparse_json=np.array("[{}, {}]"),
+        sparse_id_json=np.array("[{}, {}]"),
     )
     enc = CountingEncoder()
     encode_collection(ids, texts, enc, tmp_path, chunk_size=2)
     assert enc.n_texts == 4
     assert enc.calls == 2
-    out_ids, dense, _ = load_encoded(tmp_path)
+    out_ids, dense, _, _ = load_encoded(tmp_path)
     assert out_ids == ids
     assert dense.shape == (6, DIM)
 
@@ -88,6 +90,17 @@ def test_stale_chunks_removed_when_chunk_size_changes(tmp_path):
     encode_collection(ids, texts, CountingEncoder(), tmp_path, chunk_size=2)  # 3 chunk
     encode_collection(ids, texts, CountingEncoder(), tmp_path, chunk_size=3)  # 2 chunk
     assert sorted(p.name for p in tmp_path.glob("chunk_*.npz")) == ["chunk_00000.npz", "chunk_00001.npz"]
-    out_ids, dense, _ = load_encoded(tmp_path)
+    out_ids, dense, _, _ = load_encoded(tmp_path)
     assert out_ids == ids
     assert dense.shape == (6, DIM)
+
+
+def test_chunk_without_sparse_id_is_reencoded(tmp_path):
+    ids, texts = _data(2)
+    with open(tmp_path / "chunk_00000.npz", "wb") as f:  # chunk kiểu cũ (trước spec 5.6c)
+        np.savez_compressed(f, ids=np.array(ids, dtype=str),
+                            dense=np.zeros((2, DIM), dtype=np.float16), sparse_json=np.array("[{}, {}]"))
+    enc = CountingEncoder()
+    encode_collection(ids, texts, enc, tmp_path, chunk_size=2)
+    assert enc.n_texts == 2
+    assert load_encoded(tmp_path)[3] == [{f"#{t}": 2.0} for t in texts]

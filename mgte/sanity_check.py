@@ -31,7 +31,7 @@ def _long_input_checks(cfg: Config, encoder, reranker) -> list[dict]:
     """Spec 5.10 mục 2: cắt thật ở cfg.max_length và forward max_length token chạy được trên GPU."""
     n_text = len(tokenize_texts(encoder.tokenizer, [_LONG], cfg.max_length)[0])
     n_pair = len(tokenize_pairs(reranker.tokenizer, [("query", _LONG)], cfg.max_length)[0])
-    d, s = encoder.encode([_LONG])
+    d, s, _ = encoder.encode([_LONG])
     r = reranker.score([("query", _LONG)])
     return [
         _check("max_length tokenize_texts (encoder)", [cfg.max_length], [n_text], 0),
@@ -49,8 +49,8 @@ def run_sanity(cfg: Config) -> dict:
     encoder = TRMEncoder(cfg)
     reranker = CrossEncoderReranker(cfg)
 
-    d_en, _ = encoder.encode([_Q_EN] + _DOCS)
-    d_zh, s_zh = encoder.encode([_Q_ZH, _Q_EN] + _DOCS)
+    d_en, _, _ = encoder.encode([_Q_EN] + _DOCS)
+    d_zh, s_zh, _ = encoder.encode([_Q_ZH, _Q_EN] + _DOCS)
     checks = [
         _check("dense_en (model card)", [0.3017, 0.7504, 0.3203], d_en[1:] @ d_en[0], 0.01),
         _check("dense_zh (helper)", [0.8530, 0.2576, 0.7695, 0.3254], d_zh[1:] @ d_zh[0], 0.01),

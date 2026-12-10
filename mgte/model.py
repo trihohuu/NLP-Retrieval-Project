@@ -6,7 +6,7 @@ from transformers import AutoModelForSequenceClassification, AutoModelForTokenCl
 from mgte.batching import assert_heads_loaded, length_sorted_batches, tokenize_pairs, tokenize_texts
 from mgte.config import Config
 from mgte.meta import model_sources
-from mgte.sparse import SparseVec, build_id_to_str, skip_ids_of, token_weights_to_dict
+from mgte.sparse import SparseVec, build_id_keys, build_id_to_str, skip_ids_of, token_weights_to_dict
 
 
 def _load(auto_cls, name: str, revision: str, trust_remote_code: bool, device: str):
@@ -31,15 +31,17 @@ class TRMEncoder:
         name, rev, trc = model_sources(cfg)["base"]
         self.tokenizer, self.model = _load(AutoModelForTokenClassification, name, rev, trc, device)
         self.id_to_str = build_id_to_str(self.tokenizer)
+        self.id_keys = build_id_keys(len(self.tokenizer))
         self.skip_ids = skip_ids_of(self.tokenizer)
 
-    def encode(self, texts: list[str]) -> tuple[np.ndarray, list[SparseVec]]:
+    def encode(self, texts: list[str]) -> tuple[np.ndarray, list[SparseVec], list[SparseVec]]:
         hidden = self.model.config.hidden_size
         if not texts:
-            return np.zeros((0, hidden), dtype=np.float32), []
+            return np.zeros((0, hidden), dtype=np.float32), [], []
         ids = tokenize_texts(self.tokenizer, texts, self.cfg.max_length)
         dense = np.zeros((len(texts), hidden), dtype=np.float32)
         sparse: list[SparseVec | None] = [None] * len(texts)
+        sparse_id: list[SparseVec | None] = [None] * len(texts)
         for batch in length_sorted_batches([len(x) for x in ids], self.cfg.max_batch_tokens):
             enc = self.tokenizer.pad({"input_ids": [ids[i] for i in batch]}, padding=True, return_tensors="pt")
             enc = enc.to(self.device)
@@ -53,10 +55,10 @@ class TRMEncoder:
             d, w = d.cpu().numpy(), w.cpu()
             for j, i in enumerate(batch):
                 dense[i] = d[j]
-                sparse[i] = token_weights_to_dict(
-                    w[j, : len(ids[i])].tolist(), ids[i], self.id_to_str, self.skip_ids
-                )
-        return dense, sparse
+                wj = w[j, : len(ids[i])].tolist()
+                sparse[i] = token_weights_to_dict(wj, ids[i], self.id_to_str, self.skip_ids)
+                sparse_id[i] = token_weights_to_dict(wj, ids[i], self.id_keys, self.skip_ids)
+        return dense, sparse, sparse_id
 
 
 class CrossEncoderReranker:

@@ -1,6 +1,6 @@
 import numpy as np
 
-from mgte.sparse import build_id_to_str, quantize, skip_ids_of, sparse_scores, token_weights_to_dict
+from mgte.sparse import build_id_keys, build_id_to_str, quantize, skip_ids_of, sparse_scores, token_weights_to_dict
 
 
 def test_token_weights_max_and_skip():
@@ -71,3 +71,14 @@ def test_quantize_then_scores_are_integer_dot():
     q = quantize([{"a": 0.011, "b": 0.5}])               # a->2, b->50
     d = quantize([{"a": 0.02}, {"b": 0.031, "x": 1.0}])  # a->2 ; b->4
     np.testing.assert_allclose(sparse_scores(q, d), [[4.0, 200.0]])
+
+
+def test_token_weights_by_id_keys():
+    out = token_weights_to_dict(
+        weights=[9, 0.5, 0.0, 0.8, 0.3, 9],
+        input_ids=[0, 1, 2, 3, 1, 4],
+        id_to_str=build_id_keys(5),
+        skip_ids={0, 4},
+    )
+    # id 1 xuất hiện 2 lần -> max 0.5; id 3 tách riêng dù decode có thể trùng chuỗi; id 2 trọng số 0 bị bỏ
+    assert out == {"1": 0.5, "3": 0.8}

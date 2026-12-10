@@ -89,10 +89,10 @@ def stage_encode(cfg: Config, encoder=None) -> None:
 
 
 def _load_split(cfg: Config, lang: str, name: str, expected_ids: list[str]):
-    ids, dense, sparse = load_encoded(cfg.work_dir / "encode" / lang / name)
+    ids, dense, sparse, sparse_id = load_encoded(cfg.work_dir / "encode" / lang / name)
     if ids != expected_ids:  # cache cũ/lạ (ví dụ từ --resume-from) không khớp data-dir
         raise RuntimeError(f"cached ids for {lang}/{name} do not match data in {cfg.data_dir}")
-    return dense.astype(np.float32), sparse
+    return dense.astype(np.float32), sparse, sparse_id
 
 
 _ENCODE_KEYS = ("base_model", "base_revision", "legacy_remote_code")
@@ -119,12 +119,12 @@ def stage_search(cfg: Config) -> None:
     for lang in cfg.languages:
         encode_meta = _check_encode_meta(cfg, lang)
         doc_ids = list(corpus[lang])
-        d_dense, d_sparse = _load_split(cfg, lang, "corpus", doc_ids)
+        d_dense, d_sparse, _ = _load_split(cfg, lang, "corpus", doc_ids)
         d_sparse_q = quantize(d_sparse)  # lượng tử hóa doc đúng một lần cho mỗi lang (spec 5.6b)
         qids, dense, sparse, sparse_q = {}, {}, {}, {}
         for split in ("dev", "test"):
             qids[split] = list(queries[split][lang])
-            q_dense, q_sparse = _load_split(cfg, lang, split, qids[split])
+            q_dense, q_sparse, _ = _load_split(cfg, lang, split, qids[split])
             dense[split] = dense_scores(q_dense, d_dense)
             sparse[split] = sparse_scores(q_sparse, d_sparse)  # đúng một lần cho mỗi lang x split
             sparse_q[split] = sparse_scores(quantize(q_sparse), d_sparse_q)
