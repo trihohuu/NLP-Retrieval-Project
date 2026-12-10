@@ -11,6 +11,8 @@ PAPER_NDCG10: dict[str, dict[str, float]] = {
     "hybrid": {"fr": 88.6, "hi": 61.6, "ko": 64.6},
     "sparse_q": {"fr": 88.4, "hi": 61.0, "ko": 64.2},  # cùng số paper với sparse
     "hybrid_q": {"fr": 88.6, "hi": 61.6, "ko": 64.6},  # cùng số paper với hybrid
+    "sparse_id": {"fr": 88.4, "hi": 61.0, "ko": 64.2},  # cùng số paper với sparse
+    "hybrid_id": {"fr": 88.6, "hi": 61.6, "ko": 64.6},  # cùng số paper với hybrid
     "rerank": {"fr": 89.6, "hi": 67.8, "ko": 71.1},
 }
 

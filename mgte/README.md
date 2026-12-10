@@ -4,7 +4,7 @@
 
 Reproduce Table 18 (MLDR, nDCG@10) của paper mGTE (EMNLP 2024 Industry) bằng **checkpoint của tác giả, không train**, trên `clean_data` của nhóm, riêng cho fr/hi/ko. Kết quả dùng để đối chiếu với model của teammate và nộp giảng viên.
 
-- Bốn biến thể như Table 18: Dense, Sparse, Dense+Sparse (hybrid), Dense+Sparse -> Reranker. Thêm hai biến thể lượng tử hóa `sparse_q`/`hybrid_q` (spec 5.6b).
+- Bốn biến thể như Table 18: Dense, Sparse, Dense+Sparse (hybrid), Dense+Sparse -> Reranker. Thêm hai biến thể lượng tử hóa `sparse_q`/`hybrid_q` (spec 5.6b) và hai biến thể gộp theo token id `sparse_id`/`hybrid_id` (spec 5.6c).
 - Mọi chạy truy hồi riêng theo từng ngôn ngữ.
 - Thiết kế: `docs/2026-12-03-mgte-pipeline-design.md`. Kế hoạch: `docs/plans/2026-12-03-mgte-pipeline-plan.md`, `docs/plans/2026-12-04-quantized-sparse-plan.md`.
 
@@ -50,7 +50,7 @@ Chạy lần lượt `notebooks/01_sanity.ipynb` -> `02_encode.ipynb` -> `03_sea
 |---|---|---|
 | 01_sanity | `sanity` | cổng kiểm tra head và số trên model card (vài phút) |
 | 02_encode | `encode` | encode corpus + query dev/test, cache theo chunk |
-| 03_search | `search` | dense/sparse/hybrid và `sparse_q`/`hybrid_q`, chọn w trên dev, chấm |
+| 03_search | `search` | dense/sparse/hybrid, `sparse_q`/`hybrid_q` và `sparse_id`/`hybrid_id`, chọn w trên dev, chấm |
 | 04_rerank | `rerank` | rerank top-100 của hybrid, chỉ test |
 
 **Dừng nếu 01 fail** (`sanity.json` không có `"passed": true`). Không chạy tiếp 02.
@@ -99,10 +99,12 @@ encode/{lang}/{corpus,dev,test}/chunk_*.npz
 encode/{lang}/meta.json                 # môi trường phiên encode
 runs/{dense,sparse,hybrid}.{lang}.{dev,test}.json
 runs/{sparse_q,hybrid_q}.{lang}.{dev,test}.json
+runs/{sparse_id,hybrid_id}.{lang}.{dev,test}.json
 runs/rerank.{lang}.test.json
 rerank_cache/{lang}/chunk_*.json
 results/w_selection.json
 results/w_selection_q.json              # w chọn trên dev cho hybrid_q
+results/w_selection_id.json             # w chọn trên dev cho hybrid_id
 results/rows.json
 results/results.csv
 results/results.md                      # nDCG@10 test so với paper + mục Meta
@@ -110,7 +112,7 @@ results/meta.json
 ```
 
 - Mỗi run file là JSON `{"meta": ..., "run": {qid: [[docid, score], ...]}}` (top-100, đã sắp).
-- Meta của run dense/sparse/hybrid và `*_q` có thêm `encode_meta`; run hybrid và hybrid_q có thêm `w`.
+- Meta của run dense/sparse/hybrid, `*_q` và `*_id` có thêm `encode_meta`; run hybrid, hybrid_q và hybrid_id có thêm `w`.
 - Mọi run file và bảng kết quả kèm meta: SHA model, version transformers/torch, GPU.
 
 ## 6. Cách chọn w và quy tắc so sánh
@@ -119,6 +121,9 @@ results/meta.json
 - Nếu w tốt nhất rơi đúng biên (0.001 hoặc 0.01), lưới mở rộng chỉ chạy trên dev và chỉ ghi chú, không thay kết quả chính.
 - Rerank chỉ chạy trên test.
 - **Biến thể lượng tử hóa `sparse_q`/`hybrid_q` (spec 5.6b):** trọng số sparse của query và doc được lượng tử hóa thành `ceil(w·100)` (như code eval MLDR của BGE-M3) trước khi tính điểm; hybrid_q = `dense + w·sparse_q`. Lưới w giữ nguyên, w chọn trên **dev** theo từng ngôn ngữ và ghi vào `results/w_selection_q.json`. Bốn biến thể cũ không đổi, rerank vẫn lấy ứng viên từ hybrid cũ. Để có hai biến thể này chỉ cần chạy lại `03_search` với `RESUME_FROM` = output của `02_encode`, không encode lại.
+- **Biến thể gộp theo token id `sparse_id`/`hybrid_id` (spec 5.6c):** nghi vấn còn lại sau 5.6b là code eval MLDR của BGE-M3 gộp trọng số theo `str(token_id)` (`▁X` và `X` là hai term khác nhau), còn mục 5.5 gộp theo chuỗi đã decode (hai token này thành một, lấy max). Encode sinh thêm `sparse_id` (cùng trọng số ReLU(logit), cùng bỏ CLS/EOS/PAD/UNK và trọng số ≤ 0, key là `str(token_id)`, trùng thì lấy max) trong cùng lần forward. `sparse_id` lượng tử hóa `ceil(w·100)` cho query và doc như `sparse_q`; `hybrid_id = dense + w·sparse_id`, w chọn trên **dev** theo từng ngôn ngữ (hòa lấy w nhỏ nhất, lưới mở rộng chỉ ghi chú) và ghi vào `results/w_selection_id.json`. Sáu biến thể cũ giữ nguyên cách tính; rerank vẫn lấy ứng viên từ hybrid cũ.
+  - **Quy tắc chọn bản chính (chốt trước khi xem test):** bản sparse/hybrid đưa vào báo cáo chính là cặp có **trung bình nDCG@10 dev của sparse trên 3 ngôn ngữ cao hơn** giữa `_q` và `_id`; hòa thì giữ `_q`. Số test của cả hai cặp đều báo đúng như chạy ra.
+  - **Phải encode lại:** cache cũ không có `sparse_id_json`, và `03_search` trên cache cũ sẽ lỗi `KeyError: 'sparse_id_json'`. Làm theo thứ tự: (1) chạy lại `01_sanity` vì code encoder đã đổi; (2) chạy `02_encode` vào work dir **mới** với `RESUME_FROM = ""` (không nối từ output `02_encode` cũ); (3) chạy `03_search` với `RESUME_FROM` = output của `02_encode` mới này.
 - **Chỉ so sánh theo từng ngôn ngữ** (fr/hi/ko). Không so với cột "Avg" 13 ngôn ngữ của paper.
 
 ## 7. Table 5 và Table 18 của paper không nhất quán
@@ -136,7 +141,7 @@ Kiểm tra theo thứ tự:
 
 ## 9. Commit gì
 
-- Commit: code, README, `mgte/results/` (`results.csv`, `results.md`, `rows.json`, `meta.json`, `w_selection.json`, `w_selection_q.json`), run file **test** `mgte/results/runs/*.test.json` và `mgte/sanity.json` (bằng chứng cổng sanity đã qua).
+- Commit: code, README, `mgte/results/` (`results.csv`, `results.md`, `rows.json`, `meta.json`, `w_selection.json`, `w_selection_q.json`, `w_selection_id.json`), run file **test** `mgte/results/runs/*.test.json` và `mgte/sanity.json` (bằng chứng cổng sanity đã qua).
 - Run file dev `*.dev.json` **không** commit (nằm trong output Kaggle).
 - **Không commit** cache lớn: `encode/` (`*.npz`), `rerank_cache/`, `work/`, và `results.zip` (output Kaggle, đã có trong `.gitignore`).
 
@@ -152,6 +157,8 @@ nDCG@10 trên **test**, lần chạy 2026-12-04/05 trên Kaggle (Tesla T4). Số
 | + Reranker | 90.2 | 89.6 | 69.3 | 67.8 | 74.8 | 71.1 |
 | Sparse_q | 87.8 | 88.4 | 59.7 | 61.0 | 61.8 | 64.2 |
 | Hybrid_q | 87.8 | 88.6 | 59.5 | 61.6 | 62.0 | 64.6 |
+| Sparse_id | chưa chạy | 88.4 | chưa chạy | 61.0 | chưa chạy | 64.2 |
+| Hybrid_id | chưa chạy | 88.6 | chưa chạy | 61.6 | chưa chạy | 64.6 |
 
 - Dense+Sparse và + Reranker là bản theo spec gốc (sparse thang float). Reranker lấy top-100 của Dense+Sparse này (Recall@100 trên test: fr 97.0, hi 89.0, ko 86.5).
 - Sparse_q/Hybrid_q là biến thể lượng tử hóa `ceil(w·100)` (spec 5.6b). Ở thang float, điểm sparse quá nhỏ so với lưới w của paper nên Dense+Sparse thấp hơn paper 5.1 / 7.3 / 6.9 điểm (fr / hi / ko). Khi lượng tử hóa, Hybrid_q lệch paper -0.8 / -2.1 / -2.6 và Sparse lệch -0.7 / -1.3 / -2.6; phần lớn lệch còn lại đến từ Sparse. Ngoài ra paper có Hybrid cao hơn Sparse 0.2–0.6 điểm, còn của mình Hybrid_q − Sparse_q chỉ từ -0.1 đến +0.2 (hi: Hybrid_q 59.5 thấp hơn Sparse 59.7).

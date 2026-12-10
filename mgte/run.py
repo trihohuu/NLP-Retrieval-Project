@@ -119,15 +119,17 @@ def stage_search(cfg: Config) -> None:
     for lang in cfg.languages:
         encode_meta = _check_encode_meta(cfg, lang)
         doc_ids = list(corpus[lang])
-        d_dense, d_sparse, _ = _load_split(cfg, lang, "corpus", doc_ids)
+        d_dense, d_sparse, d_sparse_id = _load_split(cfg, lang, "corpus", doc_ids)
         d_sparse_q = quantize(d_sparse)  # lượng tử hóa doc đúng một lần cho mỗi lang (spec 5.6b)
-        qids, dense, sparse, sparse_q = {}, {}, {}, {}
+        d_sparse_id_q = quantize(d_sparse_id)  # tương tự cho sparse_id (spec 5.6c)
+        qids, dense, sparse, sparse_q, sparse_id = {}, {}, {}, {}, {}
         for split in ("dev", "test"):
             qids[split] = list(queries[split][lang])
-            q_dense, q_sparse, _ = _load_split(cfg, lang, split, qids[split])
+            q_dense, q_sparse, q_sparse_id = _load_split(cfg, lang, split, qids[split])
             dense[split] = dense_scores(q_dense, d_dense)
             sparse[split] = sparse_scores(q_sparse, d_sparse)  # đúng một lần cho mỗi lang x split
             sparse_q[split] = sparse_scores(quantize(q_sparse), d_sparse_q)
+            sparse_id[split] = sparse_scores(quantize(q_sparse_id), d_sparse_id_q)
         sel = select_w(
             dense["dev"], sparse["dev"], qids["dev"], doc_ids, lang,
             cfg.qrels_dir, cfg.w_grid, cfg.w_grid_extended, cfg.top_k,
@@ -138,6 +140,11 @@ def stage_search(cfg: Config) -> None:
             cfg.qrels_dir, cfg.w_grid, cfg.w_grid_extended, cfg.top_k,
         )
         w_q = sel_q["w"]
+        sel_id = select_w(  # chỉ chọn trên dev, cùng lưới w như hybrid
+            dense["dev"], sparse_id["dev"], qids["dev"], doc_ids, lang,
+            cfg.qrels_dir, cfg.w_grid, cfg.w_grid_extended, cfg.top_k,
+        )
+        w_id = sel_id["w"]
         for split in ("dev", "test"):
             scores = {
                 "dense": dense[split],
@@ -145,6 +152,8 @@ def stage_search(cfg: Config) -> None:
                 "hybrid": hybrid_scores(dense[split], sparse[split], w),
                 "sparse_q": sparse_q[split],
                 "hybrid_q": hybrid_scores(dense[split], sparse_q[split], w_q),
+                "sparse_id": sparse_id[split],
+                "hybrid_id": hybrid_scores(dense[split], sparse_id[split], w_id),
             }
             for variant, s in scores.items():
                 run = top_k(s, qids[split], doc_ids, cfg.top_k)
@@ -153,6 +162,8 @@ def stage_search(cfg: Config) -> None:
                     extra["w"] = w
                 elif variant == "hybrid_q":
                     extra["w"] = w_q
+                elif variant == "hybrid_id":
+                    extra["w"] = w_id
                 _record(cfg, run, variant, lang, split, extra, rows)
         w_sel = _read_json(results / "w_selection.json", {})
         w_sel[lang] = sel
@@ -160,6 +171,9 @@ def stage_search(cfg: Config) -> None:
         w_sel_q = _read_json(results / "w_selection_q.json", {})
         w_sel_q[lang] = sel_q
         _write_json(results / "w_selection_q.json", w_sel_q)
+        w_sel_id = _read_json(results / "w_selection_id.json", {})
+        w_sel_id[lang] = sel_id
+        _write_json(results / "w_selection_id.json", w_sel_id)
         _save_rows(cfg, rows)
 
 
