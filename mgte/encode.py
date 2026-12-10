@@ -73,6 +73,11 @@ def load_encoded(out_dir: Path) -> tuple[list[str], np.ndarray, list[SparseVec],
     sparse_id: list[SparseVec] = []
     for p in sorted(Path(out_dir).glob("chunk_*.npz")):
         with np.load(p, allow_pickle=False) as z:
+            if "sparse_id_json" not in z.files:
+                raise RuntimeError(
+                    f"{p}: chunk thiếu 'sparse_id_json', cache này có trước spec 5.6c; "
+                    "phải encode lại bằng --stage encode vào work dir mới"
+                )
             ids.extend(z["ids"].tolist())
             dense.append(z["dense"].astype(np.float32))
             sparse.extend(json.loads(str(z["sparse_json"])))

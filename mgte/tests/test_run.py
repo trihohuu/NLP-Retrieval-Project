@@ -115,6 +115,24 @@ def test_stage_search_sparse_id_uses_id_vectors(tiny_data, tmp_path):
             assert b == pytest.approx(a * 4)
 
 
+def test_stage_search_hybrid_id_is_dense_plus_w_sparse_id(tiny_data, tmp_path):
+    cfg = _cfg(tiny_data, tmp_path)
+    stage_encode(cfg, encoder=BagOfWordsEncoder())
+    stage_search(cfg)
+    runs = cfg.work_dir / "runs"
+    load = lambda name: json.loads((runs / name).read_text(encoding="utf-8"))["run"]
+    dense, sid, hid = load("dense.fr.test.json"), load("sparse_id.fr.test.json"), load("hybrid_id.fr.test.json")
+    w_id = json.loads((cfg.work_dir / "results" / "w_selection_id.json").read_text(encoding="utf-8"))["fr"]["w"]
+    checked = 0
+    for qid, ranked in hid.items():
+        d, s = dict(dense[qid]), dict(sid[qid])
+        for doc, score in ranked:
+            if doc in d and doc in s:  # chỉ doc có mặt cả ba top-k
+                assert score == pytest.approx(d[doc] + w_id * s[doc], rel=1e-4, abs=1e-6)
+                checked += 1
+    assert checked > 0
+
+
 def test_stage_search_keeps_languages_separate(tiny_data, tmp_path):
     cfg = _cfg(tiny_data, tmp_path)
     stage_encode(cfg, encoder=BagOfWordsEncoder())

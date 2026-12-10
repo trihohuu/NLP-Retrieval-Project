@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from mgte.encode import encode_collection, load_encoded
 
@@ -104,3 +105,13 @@ def test_chunk_without_sparse_id_is_reencoded(tmp_path):
     encode_collection(ids, texts, enc, tmp_path, chunk_size=2)
     assert enc.n_texts == 2
     assert load_encoded(tmp_path)[3] == [{f"#{t}": 2.0} for t in texts]
+
+
+def test_load_encoded_old_chunk_raises_clear_error(tmp_path):
+    ids, _ = _data(2)
+    with open(tmp_path / "chunk_00000.npz", "wb") as f:  # chunk kiểu cũ (trước spec 5.6c)
+        np.savez_compressed(f, ids=np.array(ids, dtype=str),
+                            dense=np.zeros((2, DIM), dtype=np.float16), sparse_json=np.array("[{}, {}]"))
+    with pytest.raises(RuntimeError, match="sparse_id_json") as e:
+        load_encoded(tmp_path)
+    assert "chunk_00000.npz" in str(e.value)
