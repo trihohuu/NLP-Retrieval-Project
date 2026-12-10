@@ -181,3 +181,43 @@ def test_main_resume_from_copies(tmp_path, monkeypatch):
     assert (work / "keep.txt").read_bytes() == b"existing"
     assert len(called) == 1
     assert called[0].languages == ("fr",) and called[0].legacy_remote_code is True
+
+
+def test_stage_rerank_hybrid_id_source(tiny_data, tmp_path):
+    cfg = _cfg(tiny_data, tmp_path)
+    stage_encode(cfg, encoder=BagOfWordsEncoder())
+    stage_search(cfg)
+    stage_rerank(cfg, reranker=LookupReranker(), source="hybrid_id")
+    runs = cfg.work_dir / "runs"
+    assert not list(runs.glob("rerank.*"))
+    assert not (cfg.work_dir / "rerank_cache").exists()
+    assert (cfg.work_dir / "rerank_cache_id" / "fr").is_dir()
+    for lang in ("fr", "hi"):
+        hid = json.loads((runs / f"hybrid_id.{lang}.test.json").read_text(encoding="utf-8"))["run"]
+        rid = json.loads((runs / f"rerank_id.{lang}.test.json").read_text(encoding="utf-8"))["run"]
+        assert set(rid) == set(hid)
+        for q in hid:
+            assert {d for d, _ in rid[q]} == {d for d, _ in hid[q][: cfg.top_k]}
+    rows = json.loads((cfg.work_dir / "results" / "rows.json").read_text(encoding="utf-8"))
+    assert {r["lang"] for r in rows if r["variant"] == "rerank_id"} == {"fr", "hi"}
+
+
+def test_stage_rerank_rejects_unknown_source(tiny_data, tmp_path):
+    with pytest.raises(ValueError):
+        stage_rerank(_cfg(tiny_data, tmp_path), reranker=LookupReranker(), source="sparse")
+
+
+def test_stage_rerank_missing_hybrid_id_run(tiny_data, tmp_path):
+    with pytest.raises(FileNotFoundError, match="hybrid_id"):
+        stage_rerank(_cfg(tiny_data, tmp_path), reranker=LookupReranker(), source="hybrid_id")
+
+
+def test_main_rerank_source_passed_to_stage(tmp_path, monkeypatch):
+    called = []
+    monkeypatch.setattr(mgte.run, "stage_rerank", lambda cfg, source="hybrid": called.append(source))
+    base = ["--stage", "rerank", "--data-dir", str(tmp_path), "--work-dir", str(tmp_path / "w")]
+    main(base + ["--rerank-source", "hybrid_id"])
+    main(base)
+    assert called == ["hybrid_id", "hybrid"]
+    with pytest.raises(SystemExit):
+        main(base + ["--rerank-source", "bogus"])

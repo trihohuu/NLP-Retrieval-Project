@@ -177,11 +177,21 @@ def stage_search(cfg: Config) -> None:
         _save_rows(cfg, rows)
 
 
-def stage_rerank(cfg: Config, reranker=None) -> None:
+# nguồn ứng viên -> (variant ghi ra, thư mục cache); spec 5.7b
+_RERANK_SOURCES = {
+    "hybrid": ("rerank", "rerank_cache"),
+    "hybrid_id": ("rerank_id", "rerank_cache_id"),
+}
+
+
+def stage_rerank(cfg: Config, reranker=None, source: str = "hybrid") -> None:
+    if source not in _RERANK_SOURCES:
+        raise ValueError(f"unknown rerank source {source!r}, expected one of {sorted(_RERANK_SOURCES)}")
+    variant, cache_name = _RERANK_SOURCES[source]
     runs_dir = cfg.work_dir / "runs"
     first_stage = {}
     for lang in cfg.languages:
-        path = runs_dir / f"hybrid.{lang}.test.json"
+        path = runs_dir / f"{source}.{lang}.test.json"
         if not path.exists():
             raise FileNotFoundError(f"missing {path}: run --stage search before --stage rerank")
         first_stage[lang] = load_run(path)
@@ -195,9 +205,9 @@ def stage_rerank(cfg: Config, reranker=None) -> None:
     for lang in cfg.languages:
         run = rerank_run(
             first_stage[lang], queries[lang], corpus[lang], reranker,
-            cfg.work_dir / "rerank_cache" / lang, cfg.rerank_chunk_queries, cfg.top_k,
+            cfg.work_dir / cache_name / lang, cfg.rerank_chunk_queries, cfg.top_k,
         )
-        _record(cfg, run, "rerank", lang, "test", {}, rows)
+        _record(cfg, run, variant, lang, "test", {}, rows)
         _save_rows(cfg, rows)
 
 
@@ -219,6 +229,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--langs", nargs="+", default=["fr", "hi", "ko"])
     ap.add_argument("--resume-from", type=Path)
     ap.add_argument("--legacy-remote-code", action="store_true")
+    ap.add_argument("--rerank-source", choices=sorted(_RERANK_SOURCES), default="hybrid")
     args = ap.parse_args(argv)
     cfg = Config(
         data_dir=args.data_dir,
@@ -228,7 +239,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     if args.resume_from is not None:
         _copy_tree_no_overwrite(args.resume_from, cfg.work_dir)
-    globals()[f"stage_{args.stage}"](cfg)
+    if args.stage == "rerank":
+        stage_rerank(cfg, source=args.rerank_source)
+    else:
+        globals()[f"stage_{args.stage}"](cfg)
 
 
 if __name__ == "__main__":

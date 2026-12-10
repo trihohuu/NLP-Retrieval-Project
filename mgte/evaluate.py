@@ -107,7 +107,7 @@ def load_run(path: Path) -> Run:
 
 
 _CSV_COLUMNS = ["variant", "split", "lang", "nDCG@10", "Recall@10", "Recall@100", "MRR@10"]
-_VARIANTS = ("dense", "sparse", "hybrid", "sparse_q", "hybrid_q", "sparse_id", "hybrid_id", "rerank")
+_VARIANTS = ("dense", "sparse", "hybrid", "sparse_q", "hybrid_q", "sparse_id", "hybrid_id", "rerank", "rerank_id")
 _LANGS = ("fr", "hi", "ko")
 
 

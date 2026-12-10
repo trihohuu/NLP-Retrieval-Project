@@ -60,3 +60,11 @@ def test_write_results_id_rows(tmp_path):
     md = (tmp_path / "results.md").read_text(encoding="utf-8")
     assert "| sparse_id | 88.0 (paper 88.4, -0.4) |" in md
     assert "| hybrid_id | 88.0 (paper 88.6, -0.6) |" in md
+
+
+def test_write_results_rerank_id_row(tmp_path):
+    rows = [{"variant": "rerank_id", "split": "test", "lang": "fr", "nDCG@10": 90.0,
+             "Recall@10": 0.0, "Recall@100": 0.0, "MRR@10": 0.0}]
+    write_results(rows, tmp_path, {})
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "| rerank_id | 90.0 (paper 89.6, +0.4) |" in md

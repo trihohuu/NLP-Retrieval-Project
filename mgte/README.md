@@ -51,14 +51,14 @@ Chạy lần lượt `notebooks/01_sanity.ipynb` -> `02_encode.ipynb` -> `03_sea
 | 01_sanity | `sanity` | cổng kiểm tra head và số trên model card (vài phút) |
 | 02_encode | `encode` | encode corpus + query dev/test, cache theo chunk |
 | 03_search | `search` | dense/sparse/hybrid, `sparse_q`/`hybrid_q` và `sparse_id`/`hybrid_id`, chọn w trên dev, chấm |
-| 04_rerank | `rerank` | rerank top-100 của hybrid, chỉ test |
+| 04_rerank | `rerank` | rerank top-100 của hybrid (`RERANK_SOURCE = "hybrid"`, variant `rerank`) hoặc của hybrid_id (`RERANK_SOURCE = "hybrid_id"`, variant `rerank_id`, mặc định trong notebook), chỉ test |
 
 **Dừng nếu 01 fail** (`sanity.json` không có `"passed": true`). Không chạy tiếp 02.
 
 Chạy tay từ thư mục chứa `mgte/`:
 
 ```
-python -m mgte.run --stage {sanity,encode,search,rerank} --data-dir DIR --work-dir DIR [--langs fr hi ko] [--resume-from PATH] [--legacy-remote-code]
+python -m mgte.run --stage {sanity,encode,search,rerank} --data-dir DIR --work-dir DIR [--langs fr hi ko] [--resume-from PATH] [--legacy-remote-code] [--rerank-source {hybrid,hybrid_id}]
 ```
 
 **Chạy tiếp khi bị ngắt:** gắn output của phiên bị ngắt làm input và đặt `RESUME_FROM`; chunk đã xong được bỏ qua.
@@ -101,7 +101,9 @@ runs/{dense,sparse,hybrid}.{lang}.{dev,test}.json
 runs/{sparse_q,hybrid_q}.{lang}.{dev,test}.json
 runs/{sparse_id,hybrid_id}.{lang}.{dev,test}.json
 runs/rerank.{lang}.test.json
+runs/rerank_id.{lang}.test.json         # rerank ứng viên hybrid_id (spec 5.7b)
 rerank_cache/{lang}/chunk_*.json
+rerank_cache_id/{lang}/chunk_*.json     # cache riêng của rerank_id
 results/w_selection.json
 results/w_selection_q.json              # w chọn trên dev cho hybrid_q
 results/w_selection_id.json             # w chọn trên dev cho hybrid_id
@@ -125,6 +127,7 @@ results/meta.json
   - **Quy tắc chọn bản chính (chốt trước khi xem test):** bản sparse/hybrid đưa vào báo cáo chính là cặp có **trung bình nDCG@10 dev của sparse trên 3 ngôn ngữ cao hơn** giữa `_q` và `_id`; hòa thì giữ `_q`. Số test của cả hai cặp đều báo đúng như chạy ra.
   - **Phải encode lại:** cache cũ không có `sparse_id_json`, và `load_encoded` trên cache cũ sẽ báo `RuntimeError` nêu rõ chunk thiếu `sparse_id_json`. Làm theo thứ tự: (1) chạy lại `01_sanity` vì code encoder đã đổi; (2) chạy `02_encode` vào work dir **mới** với `RESUME_FROM = ""` (không nối từ output `02_encode` cũ); (3) chạy `03_search` với `RESUME_FROM` = output của `02_encode` mới này.
   - **Đừng ghi đè `mgte/results/` ngay:** `03_search` trên cây encode mới sinh `results/rows.json`, `results.md`, `results.csv` **không có dòng rerank** (cây mới không có `rows.json` cũ và run rerank). Trước hết so số của 6 biến thể cũ ở lần chạy mới với số đã commit (spec 5.6c kỳ vọng trùng, chỉ lệch nhiễu fp16). Sau khi xem số, người chạy tự quyết cách đưa rerank trở lại bảng nộp: (a) gộp các dòng `sparse_id`/`hybrid_id` mới vào `rows.json` cũ, giữ nguyên dòng rerank cũ; hoặc (b) chạy lại `04_rerank` trên output search mới (rerank lại từ đầu, tốn vài giờ GPU).
+- **Rerank ứng viên `hybrid_id` (spec 5.7b):** paper rerank top-100 của Dense+Sparse, và bản chính của Dense+Sparse là `hybrid_id`, nên `--rerank-source hybrid_id` đọc `runs/hybrid_id.{lang}.test.json`, ghi variant `rerank_id` (so với số paper của + Reranker) và dùng cache riêng `rerank_cache_id/{lang}`. Mặc định `--rerank-source hybrid` giữ nguyên hành vi cũ (`rerank`, `rerank_cache/`). Cách chạy `04_rerank` với `RERANK_SOURCE = "hybrid_id"`: phiên 1 `RESUME_FROM` = output `03_search` của lần encode 5.6c (có `hybrid_id`), mỗi phiên một ngôn ngữ như bảng ở mục 3, các phiên sau nối từ output phiên trước. Cache `rerank_cache_id` tách khỏi `rerank_cache`, nên không lẫn điểm với lần rerank cũ.
 - **Chỉ so sánh theo từng ngôn ngữ** (fr/hi/ko). Không so với cột "Avg" 13 ngôn ngữ của paper.
 
 ## 7. Table 5 và Table 18 của paper không nhất quán
