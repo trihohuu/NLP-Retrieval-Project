@@ -157,6 +157,18 @@ Phép thử trên run file có sẵn (hợp top-100, w nhân 10⁴, chọn trên
 - **Chỉ chạy trên test** (reranker không có tham số cần chỉnh trên dev). 600 query × 100 = 60k cặp ở ~8k token → ước tính vài giờ trên T4.
 - **Cache theo chunk query** ra thư mục output (ví dụ mỗi 10 query một file `{qid: [(docid, score)]}`); chạy lại thì bỏ qua chunk đã xong.
 
+### 5.7b Rerank ứng viên của `hybrid_id` (bổ sung 2026-12-10)
+**Lý do.** Lần chạy 2026-12-10 cho `sparse_id` test 88.39 / 60.96 / 64.32 (paper 88.4 / 61.0 / 64.2). Theo quy tắc 5.6c (trung bình dev sparse: `_id` 73.03 > `_q` 71.73), cặp `_id` là bản chính, nên Dense+Sparse của bảng chính là `hybrid_id`. Paper rerank top-100 của Dense+Sparse, vì vậy rerank bản chính phải lấy ứng viên từ `hybrid_id`. Người dùng chọn chạy lại rerank (phương án b).
+
+**Thiết kế.**
+- CLI thêm `--rerank-source {hybrid,hybrid_id}`, mặc định `hybrid` (hành vi cũ giữ nguyên).
+- `hybrid` → đọc `runs/hybrid.{lang}.test.json`, ghi variant `rerank`, cache `rerank_cache/{lang}` (như cũ).
+- `hybrid_id` → đọc `runs/hybrid_id.{lang}.test.json`, ghi variant `rerank_id`, cache riêng `rerank_cache_id/{lang}` để không ghi đè cache cũ.
+- Mọi tham số khác như 5.7: top-100, `max_length=8192`, fp16, chỉ test.
+- Bảng kết quả thêm hàng `rerank_id`, so với số paper của + Reranker.
+- Notebook `04_rerank` thêm biến `RERANK_SOURCE` (mặc định `"hybrid_id"`), `RESUME_FROM` = output `03_search` của lần encode 5.6c; vẫn mỗi phiên một ngôn ngữ.
+- Gộp kết quả để nộp (hàng `rerank` cũ + các hàng mới) làm sau khi có số, không thuộc phần code này.
+
 ### 5.8 Đánh giá và đầu ra
 - `evaluate.py` chứa **bản sao nguyên văn** `evaluate_document_rankings` (ghi chú rõ là bản sao từ `loadDF_and_gradeYpred.ipynb`), gọi riêng cho từng ngôn ngữ × split, chỉ với query của ngôn ngữ đó.
 - **Run file** (sản phẩm chính để đối chiếu): mỗi biến thể × ngôn ngữ × split một file JSON `{query_id: [[docid, score], …]}` (top-100, đã sắp).
