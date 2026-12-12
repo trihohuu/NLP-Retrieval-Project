@@ -1,0 +1,4 @@
+transformers>=5.18.0,<5.19
+huggingface_hub
+numpy
+scipy
