@@ -7,7 +7,7 @@
   "transformers": "5.18.0",
   "torch": "2.11.0+cu130",
   "gpu": "Tesla T4",
-  "created_at": "2026-12-05T12:25:58.770012+00:00",
+  "created_at": "2026-12-10T16:01:14.559949+00:00",
   "encode_meta": {
     "fr": {
       "base_model": "Alibaba-NLP/gte-multilingual-base",
@@ -18,7 +18,7 @@
       "transformers": "5.18.0",
       "torch": "2.11.0+cu130",
       "gpu": "Tesla T4",
-      "created_at": "2026-12-04T13:16:50.277430+00:00"
+      "created_at": "2026-12-10T05:38:14.378323+00:00"
     },
     "hi": {
       "base_model": "Alibaba-NLP/gte-multilingual-base",
@@ -29,7 +29,7 @@
       "transformers": "5.18.0",
       "torch": "2.11.0+cu130",
       "gpu": "Tesla T4",
-      "created_at": "2026-12-04T13:31:51.969732+00:00"
+      "created_at": "2026-12-10T05:51:35.540568+00:00"
     },
     "ko": {
       "base_model": "Alibaba-NLP/gte-multilingual-base",
@@ -40,7 +40,7 @@
       "transformers": "5.18.0",
       "torch": "2.11.0+cu130",
       "gpu": "Tesla T4",
-      "created_at": "2026-12-04T14:02:38.085693+00:00"
+      "created_at": "2026-12-10T06:18:34.297251+00:00"
     }
   }
 }

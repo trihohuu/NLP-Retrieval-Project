@@ -151,36 +151,44 @@ Kiểm tra theo thứ tự:
 
 ## 10. Kết quả
 
-nDCG@10 trên **test**, lần chạy 2026-12-04/05 trên Kaggle (Tesla T4). Số paper là Table 18. Nguồn: `results/results.md`, `results/rows.json`.
+nDCG@10 trên **test**, Kaggle (Tesla T4). Số paper là Table 18. Nguồn: `results/results.md`, `results/rows.json`. **Bản chính** (chọn theo dev, spec 5.6c/5.7b) là các hàng in đậm.
 
 | Biến thể | fr (mình) | fr (paper) | hi (mình) | hi (paper) | ko (mình) | ko (paper) |
 |---|---|---|---|---|---|---|
-| Dense | 76.2 | 76.2 | 45.1 | 45.2 | 46.7 | 46.7 |
-| Sparse | 87.7 | 88.4 | 59.7 | 61.0 | 61.6 | 64.2 |
-| Dense+Sparse | 83.5 | 88.6 | 54.3 | 61.6 | 57.7 | 64.6 |
-| + Reranker | 90.2 | 89.6 | 69.3 | 67.8 | 74.8 | 71.1 |
+| **Dense** | **76.2** | 76.2 | **45.1** | 45.2 | **46.7** | 46.7 |
+| **Sparse (sparse_id)** | **88.4** | 88.4 | **61.0** | 61.0 | **64.3** | 64.2 |
+| **Dense+Sparse (hybrid_id)** | **88.4** | 88.6 | **61.0** | 61.6 | **64.3** | 64.6 |
+| **+ Reranker (rerank_id)** | **91.1** | 89.6 | **70.7** | 67.8 | **76.8** | 71.1 |
+| Sparse (gộp theo chuỗi decode) | 87.7 | 88.4 | 59.7 | 61.0 | 61.6 | 64.2 |
+| Dense+Sparse (thang float) | 83.5 | 88.6 | 54.3 | 61.6 | 57.7 | 64.6 |
+| + Reranker (ứng viên thang float) | 90.2 | 89.6 | 69.3 | 67.8 | 74.8 | 71.1 |
 | Sparse_q | 87.8 | 88.4 | 59.7 | 61.0 | 61.8 | 64.2 |
 | Hybrid_q | 87.8 | 88.6 | 59.5 | 61.6 | 62.0 | 64.6 |
-| Sparse_id | chưa chạy | 88.4 | chưa chạy | 61.0 | chưa chạy | 64.2 |
-| Hybrid_id | chưa chạy | 88.6 | chưa chạy | 61.6 | chưa chạy | 64.6 |
 
-- Dense+Sparse và + Reranker là bản theo spec gốc (sparse thang float). Reranker lấy top-100 của Dense+Sparse này (Recall@100 trên test: fr 97.0, hi 89.0, ko 86.5).
-- Sparse_q/Hybrid_q là biến thể lượng tử hóa `ceil(w·100)` (spec 5.6b). Ở thang float, điểm sparse quá nhỏ so với lưới w của paper nên Dense+Sparse thấp hơn paper 5.1 / 7.3 / 6.9 điểm (fr / hi / ko). Khi lượng tử hóa, Hybrid_q lệch paper -0.8 / -2.1 / -2.6 và Sparse lệch -0.7 / -1.3 / -2.6; phần lớn lệch còn lại đến từ Sparse. Ngoài ra paper có Hybrid cao hơn Sparse 0.2–0.6 điểm, còn của mình Hybrid_q − Sparse_q chỉ từ -0.1 đến +0.2 (hi: Hybrid_q 59.5 thấp hơn Sparse 59.7).
-- + Reranker cao hơn Table 18 ở cả ba ngôn ngữ (+0.6 / +1.5 / +3.7); xem mục 7.
+- **Bản chính** (spec 5.6c, 5.7b): sparse gộp theo `str(token_id)` như code eval MLDR của BGE-M3, lượng tử hóa `ceil(w·100)`; hybrid_id = `dense + w·sparse_id`, w chọn trên dev; rerank top-100 của hybrid_id, `max_length=8192`. Cặp `_id` được chọn theo quy tắc chốt trước: trung bình nDCG@10 dev của sparse trên 3 ngôn ngữ `_id` 73.03 > `_q` 71.73.
+- Lệch so với paper: Dense và Sparse |Δ| ≤ 0.12; Dense+Sparse −0.21 / −0.65 / −0.28 (fr / hi / ko); + Reranker **cao hơn** paper +1.5 / +2.9 / +5.7. Recall@100 của hybrid_id trên test: 97.5 / 89.0 / 86.5.
+- Vì sao chọn gộp theo token id: Dense khớp paper nên hidden state đúng; lệch Sparse nằm ở bước gộp. Gộp theo chuỗi decode (`gte_embedding.py`, mục 5.5) nhập `▁X` với `X`; gộp theo id giữ chúng riêng. Bỏ key rỗng kiểu Pyserini đã thử và loại (spec 5.6c).
+- Hybrid ≈ Sparse: ở thang lượng tử hóa, w = 0.001 (biên dưới) và lưới dev gần như phẳng, dense chủ yếu chỉ phá hòa; paper có Hybrid cao hơn Sparse 0.2–0.6.
+- Reranker cao hơn Table 18 và không có tham số hợp lệ nào để kéo xuống (paper ghi 8192, không chỉnh theo test). Ứng viên tốt hơn (hybrid_id so với hybrid thang float) cho rerank cao hơn nữa. Paper cũng không nhất quán: Table 5 báo reranker MLDR avg 78.7, Table 18 chỉ 73.8 (mục 7).
+- Các hàng không in đậm giữ lại để đối chứng: Dense+Sparse thang float lệch nặng vì lưới w của paper chỉ hợp với sparse lượng tử hóa (spec 5.6b); `_q` lượng tử hóa nhưng vẫn gộp theo chuỗi decode.
+- Encode lại cho 5.6c tái lập đúng số cũ của dense/sparse/hybrid/sparse_q/hybrid_q (lệch 0.000 trên cả dev và test). Hàng + Reranker (ứng viên thang float) là từ lần chạy 2026-12-05.
 
-w đã chọn trên dev (từ `results/w_selection.json`, và `results/w_selection_q.json` cho hybrid_q):
+w đã chọn trên dev (`results/w_selection.json`, `w_selection_q.json`, `w_selection_id.json`):
 
 | | fr | hi | ko |
 |---|---|---|---|
 | w (hybrid) | 0.01 | 0.01 | 0.01 |
 | w (hybrid_q) | 0.001 | 0.001 | 0.001 |
+| w (hybrid_id) | 0.001 | 0.001 | 0.001 |
 
-Ghi chú lưới mở rộng (chỉ chạy trên dev, không thay kết quả chính). Cả sáu lựa chọn đều rơi biên:
+Ghi chú lưới mở rộng (chỉ chạy trên dev, không thay kết quả chính). Mọi lựa chọn đều rơi biên:
 
 - **hybrid** (biên 0.01), nDCG@10 dev tại w = 0.01 / 0.02 / 0.03: fr 82.8 / 85.2 / 86.7; hi 55.6 / 59.0 / 60.3; ko 61.2 / 66.0 / 67.4. Điểm còn tăng ngoài lưới, nghĩa là lưới của paper không hợp với sparse thang float.
-- **hybrid_q** (biên 0.001), nDCG@10 dev tại w = 0.0003 / 0.0005 / 0.001: fr 88.7 / 88.7 / 88.7; hi 59.1 / 59.1 / 59.3; ko 67.3 / 67.2 / 67.2. Gần như phẳng: với thang lượng tử hóa, dense chủ yếu chỉ phá hòa, nên Hybrid_q ≈ Sparse_q. Riêng fr, mọi w (cả 6 giá trị trong lưới lẫn 4 giá trị mở rộng) đều cho cùng nDCG@10 dev 88.7, nên w = 0.001 chỉ do quy tắc hòa (lấy w nhỏ nhất), không phải điểm tối ưu thật.
+- **hybrid_q** (biên 0.001), nDCG@10 dev tại w = 0.0003 / 0.0005 / 0.001: fr 88.7 / 88.7 / 88.7; hi 59.1 / 59.1 / 59.3; ko 67.3 / 67.2 / 67.2.
+- **hybrid_id** (biên 0.001), nDCG@10 dev tại w = 0.0003 / 0.0005 / 0.001: fr 89.05 / 89.05 / 88.91; hi 60.43 / 60.39 / 60.33; ko 70.10 / 70.10 / 70.07. Chênh ≤ 0.14, lưới gần như phẳng.
 
 Meta lần chạy (từ `results/meta.json` và meta của run file):
 
 - `Alibaba-NLP/gte-multilingual-base` @ `6dde5e2ebcac02a5459a3cf310346901fa1dc8ff`, `Alibaba-NLP/gte-multilingual-reranker-base` @ `9ba3cad4568fc0c9299265c963d1eb11df23840d`, native (không `trust_remote_code`).
-- transformers 5.18.0, torch 2.11.0+cu130, GPU Tesla T4 (encode và rerank). Stage search chạy trên CPU (torch 2.11.0+cpu), không ảnh hưởng điểm.
+- transformers 5.18.0, torch 2.11.0+cu130, GPU Tesla T4 (encode và rerank). Stage search chạy trên CPU, không ảnh hưởng điểm.
+- Lần chạy theo spec 5.6c/5.7b: sanity 2026-12-10 04:33 UTC, encode 2026-12-10 (fr/hi/ko xong lúc 05:38 / 05:51 / 06:18 UTC), rerank_id xong 2026-12-10 16:01 UTC, mỗi ngôn ngữ khoảng 2 giờ 10 phút.
