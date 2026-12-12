@@ -52,7 +52,7 @@ Chạy thử pipeline mGTE đã build (spec `2026-12-03-mgte-pipeline-design.md`
 **5.4. Chạy.**
 - Tải snapshot: `huggingface-cli download eherra/MuPLeR-retrieval --repo-type dataset --revision 5b011e9… --local-dir …`.
 - Chạy `python -I mgte/mupler.py …`, rồi upload data dir lên Kaggle.
-- Chạy `sanity` → `encode --no-dev` → `search --no-dev` → `rerank --rerank-source hybrid_id` với `--langs` đủ 14 ngôn ngữ.
+- Chạy `sanity` → `encode --no-dev` → `search --no-dev` → `rerank --no-dev --rerank-source hybrid_id` với `--langs` đủ 14 ngôn ngữ.
 - Dùng work dir mới, tách khỏi MLDR.
 - Notebook thêm biến `NO_DEV` để truyền cờ.
 - Ước lượng: passage ngắn nên encode 140k passage và rerank 280k cặp đều nhanh hơn MLDR nhiều.
