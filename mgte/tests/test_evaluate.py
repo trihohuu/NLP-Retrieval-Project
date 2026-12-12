@@ -68,3 +68,30 @@ def test_write_results_rerank_id_row(tmp_path):
     write_results(rows, tmp_path, {})
     md = (tmp_path / "results.md").read_text(encoding="utf-8")
     assert "| rerank_id | 90.0 (paper 89.6, +0.4) |" in md
+
+
+def _row(variant, lang, v):
+    return {"variant": variant, "split": "test", "lang": lang, "nDCG@10": v,
+            "Recall@10": 0.0, "Recall@100": 0.0, "MRR@10": 0.0}
+
+
+def test_write_results_no_paper_mode(tmp_path):
+    rows = [_row("dense", "fr", 80.0), _row("hybrid_id", "el", 70.0)]
+    write_results(rows, tmp_path, {}, compare_paper=False)
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "| variant | fr | el |" in md
+    assert "| dense | 80.0 | — |" in md
+    assert "| hybrid_id | — | 70.0 |" in md
+    assert "paper" not in md
+
+
+def test_write_results_extra_langs_order(tmp_path):
+    rows = [_row("dense", lang, 50.0) for lang in ("sv", "en", "fr", "ko")]
+    write_results(rows, tmp_path, {}, compare_paper=True)
+    md = (tmp_path / "results.md").read_text(encoding="utf-8")
+    assert "| variant | fr | ko | en | sv |" in md
+    dense = next(l for l in md.splitlines() if l.startswith("| dense |"))
+    fr, ko, en, sv = [c.strip() for c in dense.strip("|").split("|")[1:]]
+    assert "(paper" in fr and "(paper" in ko
+    assert "(paper" not in en and "(paper" not in sv
+    assert en == "50.0" and sv == "50.0"

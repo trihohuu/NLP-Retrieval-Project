@@ -111,7 +111,7 @@ _VARIANTS = ("dense", "sparse", "hybrid", "sparse_q", "hybrid_q", "sparse_id", "
 _LANGS = ("fr", "hi", "ko")
 
 
-def write_results(rows: list[dict], out_dir: Path, meta: dict) -> None:
+def write_results(rows: list[dict], out_dir: Path, meta: dict, compare_paper: bool = True) -> None:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "results.csv", "w", encoding="utf-8", newline="") as f:
@@ -121,7 +121,9 @@ def write_results(rows: list[dict], out_dir: Path, meta: dict) -> None:
             writer.writerow({c: row[c] for c in _CSV_COLUMNS})
 
     test = {(r["variant"], r["lang"]): r["nDCG@10"] for r in rows if r["split"] == "test"}
-    langs = [lang for lang in _LANGS if any(l == lang for _, l in test)]
+    present = {l for _, l in test}
+    # fr/hi/ko trước, các ngôn ngữ khác xếp alphabet
+    langs = [l for l in _LANGS if l in present] + sorted(present - set(_LANGS))
     lines = [
         "| variant | " + " | ".join(langs) + " |",
         "|---|" + "---|" * len(langs),
@@ -132,9 +134,11 @@ def write_results(rows: list[dict], out_dir: Path, meta: dict) -> None:
             v = test.get((variant, lang))
             if v is None:
                 cells.append("—")
-            else:
+            elif compare_paper and lang in PAPER_NDCG10[variant]:
                 p = PAPER_NDCG10[variant][lang]
                 cells.append(f"{v:.1f} (paper {p:.1f}, {v - p:+.1f})")
+            else:
+                cells.append(f"{v:.1f}")
         lines.append(f"| {variant} | " + " | ".join(cells) + " |")
     lines += ["", "## Meta", ""] + [f"- {k}: {v}" for k, v in meta.items()]
     (out_dir / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
