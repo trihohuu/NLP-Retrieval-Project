@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mgte.config import Config
+from mgte.config import MLDR_HYBRID_ID_W, Config
 from mgte.data import load_corpus, load_queries
 from mgte.encode import encode_collection, load_encoded
 from mgte.evaluate import evaluate_run, load_run, save_run, write_results
@@ -53,7 +53,16 @@ def _encode_metas(cfg: Config) -> dict[str, dict]:
 def _save_rows(cfg: Config, rows: list[dict]) -> None:
     results = cfg.work_dir / "results"
     _write_json(results / "rows.json", rows)
-    write_results(rows, results, {**env_meta(cfg), "encode_meta": _encode_metas(cfg)})
+    write_results(rows, results, {**env_meta(cfg), "encode_meta": _encode_metas(cfg)}, compare_paper=not cfg.no_dev)
+
+
+def _check_dev_mode(cfg: Config) -> None:
+    """Cờ --no-dev phải khớp với data-dir: có dev.jsonl thì không --no-dev, không có thì bắt buộc --no-dev."""
+    has_dev = (cfg.data_dir / "dev.jsonl").exists()
+    if cfg.no_dev and has_dev:
+        raise ValueError(f"--no-dev but {cfg.data_dir} has dev.jsonl: drop --no-dev (MLDR run) or use data without dev")
+    if not cfg.no_dev and not has_dev:
+        raise ValueError(f"missing {cfg.data_dir / 'dev.jsonl'}: data without dev split (MuPLeR) needs --no-dev")
 
 
 def stage_sanity(cfg: Config) -> None:
@@ -66,12 +75,14 @@ def stage_sanity(cfg: Config) -> None:
 
 
 def stage_encode(cfg: Config, encoder=None) -> None:
+    _check_dev_mode(cfg)
+    splits = ("test",) if cfg.no_dev else ("dev", "test")
     corpus = load_corpus(cfg.data_dir, cfg.languages)
-    queries = {split: load_queries(cfg.data_dir, split, cfg.languages) for split in ("dev", "test")}
+    queries = {split: load_queries(cfg.data_dir, split, cfg.languages) for split in splits}
     for lang in cfg.languages:  # data-dir sai thì thiếu doc/query: báo ngay, trước khi load model
         if not corpus[lang]:
             raise ValueError(f"no docs for lang {lang!r} in {cfg.data_dir}")
-        for split in ("dev", "test"):
+        for split in splits:
             if not queries[split][lang]:
                 raise ValueError(f"no {split} queries for lang {lang!r} in {cfg.data_dir}")
     if encoder is None:
@@ -79,7 +90,7 @@ def stage_encode(cfg: Config, encoder=None) -> None:
 
         encoder = TRMEncoder(cfg)
     for lang in cfg.languages:
-        collections = {"corpus": corpus[lang], "dev": queries["dev"][lang], "test": queries["test"][lang]}
+        collections = {"corpus": corpus[lang], **{split: queries[split][lang] for split in splits}}
         for name, items in collections.items():
             encode_collection(
                 list(items), list(items.values()), encoder,
@@ -111,7 +122,40 @@ def _check_encode_meta(cfg: Config, lang: str) -> dict:
     return meta
 
 
+def _search_no_dev(cfg: Config) -> None:
+    """MuPLeR (không có dev): chỉ test; hybrid_id dùng w cố định của MLDR, không chọn w."""
+    corpus = load_corpus(cfg.data_dir, cfg.languages)
+    queries = load_queries(cfg.data_dir, "test", cfg.languages)
+    results = cfg.work_dir / "results"
+    rows = _read_json(results / "rows.json", [])
+    for lang in cfg.languages:
+        encode_meta = _check_encode_meta(cfg, lang)
+        doc_ids = list(corpus[lang])
+        qids = list(queries[lang])
+        d_dense, _, d_sparse_id = _load_split(cfg, lang, "corpus", doc_ids)
+        q_dense, _, q_sparse_id = _load_split(cfg, lang, "test", qids)
+        dense = dense_scores(q_dense, d_dense)
+        sparse_id = sparse_scores(quantize(q_sparse_id), quantize(d_sparse_id))  # như nhánh MLDR: quantize cả q lẫn d
+        scores = {
+            "dense": dense,
+            "sparse_id": sparse_id,
+            "hybrid_id": hybrid_scores(dense, sparse_id, MLDR_HYBRID_ID_W),
+        }
+        for variant, s in scores.items():
+            extra = {"encode_meta": encode_meta}
+            if variant == "hybrid_id":
+                extra["w"] = MLDR_HYBRID_ID_W
+            _record(cfg, top_k(s, qids, doc_ids, cfg.top_k), variant, lang, "test", extra, rows)
+        w_sel_id = _read_json(results / "w_selection_id.json", {})
+        w_sel_id[lang] = {"w": MLDR_HYBRID_ID_W, "fixed": True, "source": "MLDR dev (mgte/results/w_selection_id.json)"}
+        _write_json(results / "w_selection_id.json", w_sel_id)
+        _save_rows(cfg, rows)
+
+
 def stage_search(cfg: Config) -> None:
+    _check_dev_mode(cfg)
+    if cfg.no_dev:
+        return _search_no_dev(cfg)
     corpus = load_corpus(cfg.data_dir, cfg.languages)
     queries = {split: load_queries(cfg.data_dir, split, cfg.languages) for split in ("dev", "test")}
     results = cfg.work_dir / "results"
@@ -185,6 +229,7 @@ _RERANK_SOURCES = {
 
 
 def stage_rerank(cfg: Config, reranker=None, source: str = "hybrid") -> None:
+    _check_dev_mode(cfg)
     if source not in _RERANK_SOURCES:
         raise ValueError(f"unknown rerank source {source!r}, expected one of {sorted(_RERANK_SOURCES)}")
     variant, cache_name = _RERANK_SOURCES[source]
@@ -229,6 +274,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--langs", nargs="+", default=["fr", "hi", "ko"])
     ap.add_argument("--resume-from", type=Path)
     ap.add_argument("--legacy-remote-code", action="store_true")
+    ap.add_argument("--no-dev", action="store_true", help="data không có dev.jsonl (MuPLeR): chỉ test, hybrid_id dùng w cố định")
     ap.add_argument("--rerank-source", choices=sorted(_RERANK_SOURCES), default="hybrid")
     args = ap.parse_args(argv)
     cfg = Config(
@@ -236,6 +282,7 @@ def main(argv: list[str] | None = None) -> None:
         work_dir=args.work_dir,
         languages=tuple(args.langs),
         legacy_remote_code=args.legacy_remote_code,
+        no_dev=args.no_dev,
     )
     if args.resume_from is not None:
         _copy_tree_no_overwrite(args.resume_from, cfg.work_dir)

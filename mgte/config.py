@@ -18,6 +18,11 @@ PAPER_NDCG10: dict[str, dict[str, float]] = {
 }
 
 
+# w cố định cho hybrid_id khi chạy --no-dev (MuPLeR không có dev). Bằng w chọn trên dev MLDR,
+# xem mgte/results/w_selection_id.json (cả fr/hi/ko đều 0.001); test_mldr_hybrid_id_w_matches_results giữ hai nơi khớp nhau.
+MLDR_HYBRID_ID_W = 0.001
+
+
 @dataclass(frozen=True)
 class Config:
     data_dir: Path
@@ -35,6 +40,7 @@ class Config:
     encode_chunk_size: int = 256
     rerank_chunk_queries: int = 10
     max_batch_tokens: int = 16384
+    no_dev: bool = False  # data không có dev.jsonl (MuPLeR): chỉ test, hybrid_id dùng w cố định
 
     @property
     def qrels_dir(self) -> Path:

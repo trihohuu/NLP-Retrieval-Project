@@ -192,3 +192,27 @@ Meta lần chạy (từ `results/meta.json` và meta của run file):
 - `Alibaba-NLP/gte-multilingual-base` @ `6dde5e2ebcac02a5459a3cf310346901fa1dc8ff`, `Alibaba-NLP/gte-multilingual-reranker-base` @ `9ba3cad4568fc0c9299265c963d1eb11df23840d`, native (không `trust_remote_code`).
 - transformers 5.18.0, torch 2.11.0+cu130, GPU Tesla T4 (encode và rerank). Stage search chạy trên CPU, không ảnh hưởng điểm.
 - Lần chạy theo spec 5.6c/5.7b: sanity 2026-12-10 04:33 UTC, encode 2026-12-10 (fr/hi/ko xong lúc 05:38 / 05:51 / 06:18 UTC), rerank_id xong 2026-12-10 16:01 UTC, mỗi ngôn ngữ khoảng 2 giờ 10 phút.
+
+## 11. MuPLeR
+
+Chạy cùng pipeline trên MuPLeR (`eherra/MuPLeR-retrieval`, 14 ngôn ngữ, chỉ có split test, không có `dev.jsonl`). Spec: `mgte/docs/2026-12-12-mgte-mupler-design.md`.
+
+1. **Tải snapshot** (lệnh tải do người dùng tự chạy):
+
+   ```
+   huggingface-cli download eherra/MuPLeR-retrieval --repo-type dataset --revision 5b011e904f56d91e6ee8855000f4496bacf0d0b5 --local-dir <SRC>
+   ```
+
+2. **Chuyển sang layout `clean_data`** (không có `dev.jsonl`):
+
+   ```
+   python -I mgte/mupler.py --src <SRC> --out <OUT>
+   ```
+
+3. **Upload `<OUT>` lên Kaggle** làm dataset dữ liệu (`DATA_DIR` trỏ vào đó).
+4. **Chạy 01 -> 04** với `NO_DEV = True` ở 02_encode, 03_search, 04_rerank (01_sanity không đọc dữ liệu), `LANGS` đủ 14 ngôn ngữ (`el en es fi fr it lt lv nl pl pt sk sl sv`) và `RERANK_SOURCE = "hybrid_id"`. Dùng work dir **mới**, không `--resume-from` từ output MLDR. Passage MuPLeR chỉ khoảng 200 token nên 14 ngôn ngữ có thể chạy trong một phiên; cách chia mỗi phiên một ngôn ngữ ở mục 3 vẫn dùng được nếu cần. Chạy tay: `python -m mgte.run --stage {encode,search,rerank} --no-dev ...`.
+   - `--no-dev` phải khớp với data: data có `dev.jsonl` mà bật cờ, hoặc không có `dev.jsonl` mà thiếu cờ, đều báo `ValueError` nhắc `--no-dev`.
+   - `encode` chỉ encode corpus và test. `search` chỉ xử lý test và chỉ sinh `dense`, `sparse_id`, `hybrid_id`. `rerank` vẫn chỉ chạy trên test, ứng viên từ `hybrid_id` (variant `rerank_id`); `--rerank-source hybrid` sẽ báo thiếu run vì chế độ này không sinh `hybrid`.
+5. **w cố định 0.001** cho `hybrid_id`, không chọn lại. MuPLeR không có dev, mà chọn w theo test là không được; nên dùng w đã chọn trên dev của MLDR (fr, hi, ko đều ra 0.001, `mgte/results/w_selection_id.json`, hằng `MLDR_HYBRID_ID_W` trong `config.py`, có test giữ hai nơi khớp nhau). `results/w_selection_id.json` của lần chạy MuPLeR ghi `{"w": 0.001, "fixed": true, "source": ...}` cho từng ngôn ngữ, và meta của run `hybrid_id` có `"w": 0.001`.
+6. **Bảng kết quả không có cột paper** (paper mGTE không có MuPLeR; không so với Table 18). Biến thể không có dữ liệu (`sparse`, `hybrid`, `sparse_q`, `hybrid_q`, `rerank`) hiện "—".
+7. **Chép kết quả về `mgte/results_mupler/`**, cùng cấu trúc với `mgte/results/` (kèm meta: SHA model, version transformers/torch, GPU).
