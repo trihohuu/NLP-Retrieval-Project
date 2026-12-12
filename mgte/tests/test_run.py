@@ -224,6 +224,7 @@ def test_main_rerank_source_passed_to_stage(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         main(base + ["--rerank-source", "bogus"])
 
+
 def _no_dev_data(tiny_data):
     """Bỏ dev.jsonl và qrels dev của fixture: giống layout MuPLeR (chỉ có test)."""
     (tiny_data / "dev.jsonl").unlink()
@@ -253,6 +254,7 @@ def test_no_dev_end_to_end(tiny_data, tmp_path):
     rows = json.loads((results / "rows.json").read_text(encoding="utf-8"))
     assert len(rows) == 8 and {r["split"] for r in rows} == {"test"}
     assert "paper" not in (results / "results.md").read_text(encoding="utf-8")
+    assert "paper" not in (results / "results.csv").read_text(encoding="utf-8")
 
 
 def test_no_dev_hybrid_id_uses_fixed_w(tiny_data, tmp_path):
