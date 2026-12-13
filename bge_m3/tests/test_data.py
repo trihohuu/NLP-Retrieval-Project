@@ -57,6 +57,21 @@ class DataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "doc-fr-0"):
             validate(self.root)
 
+    def test_accepts_mupler_with_only_a_test_split(self):
+        root = self.root / "mupler"
+        (root / "qrels").mkdir(parents=True)
+        (root / "corpus.jsonl").write_text('{"docid":"doc-en-1","text":"text"}\n', encoding="utf-8")
+        (root / "test.jsonl").write_text('{"query_id":"q-en-1","query":"query"}\n', encoding="utf-8")
+        (root / "qrels/qrels.mldr-v1.0-en-test.tsv").write_text(
+            "q-en-1\tQ0\tdoc-en-1\t1\n", encoding="utf-8"
+        )
+        self.assertEqual(list(iter_docs(root, "en")), [("doc-en-1", "text")])
+        self.assertEqual(queries(root, "en", "test"), {"q-en-1": "query"})
+        self.assertEqual(
+            validate(root, languages=("en",), splits=("test",)),
+            {"corpus": {"en": 1}, "queries": {"test": {"en": 1}}},
+        )
+
     def test_rejects_duplicate_query_within_split(self):
         self.write_jsonl("dev.jsonl", self.query_rows + self.query_rows[:1])
         with self.assertRaisesRegex(ValueError, "q-fr-0"):

@@ -1,4 +1,4 @@
-"""Run BGE-M3 retrieval and export MLDR rankings, scores and metrics."""
+"""Run BGE-M3 retrieval on MLDR or MuPLeR and export rankings and metrics."""
 
 import argparse
 import gzip
@@ -13,7 +13,7 @@ from uuid import uuid4
 import numpy as np
 
 import encode
-from data import LANGUAGES, SPLITS, iter_docs, queries, validate
+from data import LANGUAGES, MUPLER_LANGUAGES, SPLITS, SUPPORTED_LANGUAGES, iter_docs, queries, validate
 from evaluate import PAPER_NDCG, evaluate, macro_average, read_qrels
 from fusion import fuse
 from search import search_dense, search_sparse
@@ -130,16 +130,18 @@ def make_fixture(
 
 def _reports(run_dir: Path, manifest: dict) -> None:
     records = manifest["metrics"]
+    dataset = manifest.get("dataset", "mldr")
+    languages = MUPLER_LANGUAGES if dataset == "mupler" else LANGUAGES
     macro = {}
     for split in SPLITS:
         by_lang = records.get(split, {})
-        if set(by_lang) == set(LANGUAGES):
+        if set(by_lang) == set(languages):
             macro[split] = {
-                mode: macro_average({lang: by_lang[lang][mode] for lang in LANGUAGES})
+                mode: macro_average({lang: by_lang[lang][mode] for lang in languages})
                 for mode in MODES
             }
     _write_json(run_dir / "metrics.json", {"by_split": records, "macro": macro})
-    if manifest["kind"] != "full" or manifest["document_max_length"] != 8192:
+    if dataset != "mldr" or manifest["kind"] != "full" or manifest["document_max_length"] != 8192:
         return
     report = [
         "# MLDR test nDCG@10", "",
@@ -163,9 +165,10 @@ def _reports(run_dir: Path, manifest: dict) -> None:
 
 def _parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", choices=("mldr", "mupler"), default="mldr")
     parser.add_argument("--data", type=Path, default=Path("../clean_data"))
-    parser.add_argument("--languages", choices=LANGUAGES, nargs="+", default=["hi"])
-    parser.add_argument("--splits", choices=SPLITS, nargs="+", default=list(SPLITS))
+    parser.add_argument("--languages", choices=sorted(SUPPORTED_LANGUAGES), nargs="+")
+    parser.add_argument("--splits", choices=SPLITS, nargs="+")
     parser.add_argument("--cache-dir", type=Path, default=Path("artifacts/cache"))
     parser.add_argument("--checkpoint-cache", type=Path, default=Path("artifacts/models"))
     parser.add_argument("--runs-dir", type=Path, default=Path("artifacts/runs"))
@@ -176,6 +179,12 @@ def _parse_args():
     group.add_argument("--smoke", action="store_true")
     group.add_argument("--pilot", action="store_true")
     args = parser.parse_args()
+    args.dataset_languages = MUPLER_LANGUAGES if args.dataset == "mupler" else LANGUAGES
+    args.dataset_splits = ("test",) if args.dataset == "mupler" else SPLITS
+    args.languages = args.languages or (list(MUPLER_LANGUAGES) if args.dataset == "mupler" else ["hi"])
+    args.splits = args.splits or list(args.dataset_splits)
+    if set(args.languages) - set(args.dataset_languages) or set(args.splits) - set(args.dataset_splits):
+        parser.error(f"Invalid languages or splits for {args.dataset}")
     if min(args.query_batch_size, args.document_batch_size) < 1:
         parser.error("Batch sizes must be positive")
     if args.pilot and (args.languages != ["hi"] or args.splits != ["dev"]):
@@ -185,7 +194,7 @@ def _parse_args():
 
 def main() -> None:
     args = _parse_args()
-    counts = validate(args.data)
+    counts = validate(args.data, languages=args.dataset_languages, splits=args.dataset_splits)
     checkpoint = encode.download_checkpoint(args.checkpoint_cache)
     device = encode._device()
     if args.pilot and not device.startswith("cuda"):
@@ -197,7 +206,7 @@ def main() -> None:
     run_dir.mkdir(parents=True)
     print(f"Run output: {run_dir.resolve()}", flush=True)
     manifest = {
-        "kind": kind, "status": "partial", "revision": checkpoint.name,
+        "kind": kind, "status": "partial", "revision": checkpoint.name, "dataset": args.dataset,
         "versions": encode._versions(), "python": platform.python_version(),
         "java": (java.stderr or java.stdout).strip(), "device": device,
         "document_max_length": args.document_max_length, "query_max_length": encode.QUERY_MAX_LENGTH,
@@ -213,6 +222,9 @@ def main() -> None:
                for lang in args.languages for split in args.splits]
         },
     }
+    source_path = args.data / "source.json"
+    if args.dataset == "mupler" and source_path.is_file():
+        manifest["dataset_source"] = json.loads(source_path.read_text(encoding="utf-8"))
     manifest_path = run_dir / "manifest.json"
     _write_json(manifest_path, manifest)
     if args.smoke:

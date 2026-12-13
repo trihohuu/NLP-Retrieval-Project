@@ -1,5 +1,26 @@
 # BGE-M3 trên Kaggle
 
+## MuPLeR
+
+BGE-M3 đạt nDCG@10 trung bình **89.06 Dense**, **76.59 Sparse** và **86.01 Hybrid** trên tập test của 14 ngôn ngữ. Dense dẫn đầu ở 13 ngôn ngữ. Hybrid dẫn đầu ở tiếng Hà Lan (92.92 so với 92.62). [Bảng điểm theo ngôn ngữ](results_mupler/results.md) · [Metrics đầy đủ](results_mupler/metrics.json) · [Cấu hình và phiên bản dữ liệu](results_mupler/manifest.json)
+
+Import [notebook BGE-M3 trên MuPLeR](notebook/BGE-M3-MuPLeR-Kaggle.ipynb) vào Kaggle, bật Internet và chọn GPU T4. Notebook có sẵn code và tự tải cùng revision MuPLeR mà [mGTE](../mgte/README.md#11-mupler) dùng.
+
+Để chạy bằng CLI, dùng các lệnh sau từ thư mục gốc repo trong môi trường BGE-M3 đã cài ở dưới.
+
+```bash
+huggingface-cli download eherra/MuPLeR-retrieval --repo-type dataset \
+  --revision 5b011e904f56d91e6ee8855000f4496bacf0d0b5 \
+  --include '*/test-*.parquet' --local-dir bge_m3/artifacts/mupler/source
+python -I mgte/mupler.py --src bge_m3/artifacts/mupler/source \
+  --out bge_m3/artifacts/mupler/data
+python bge_m3/run.py --dataset mupler --data bge_m3/artifacts/mupler/data \
+  --checkpoint-cache bge_m3/artifacts/models --cache-dir bge_m3/artifacts/mupler/cache \
+  --runs-dir bge_m3/artifacts/mupler/runs --document-batch-size 8 --query-batch-size 4
+```
+
+Chế độ này mặc định chạy test trên 14 ngôn ngữ. Hybrid dùng trọng số BGE-M3 đã dùng cho MLDR (0.2 dense, 0.8 sparse). Mỗi lượt ghi `metrics.json` và `manifest.json`, kèm ranking dense, sparse và hybrid theo ngôn ngữ. Có thể thêm `--languages en --smoke` để kiểm tra pipeline trên một mẫu nhỏ trước.
+
 ## Kết quả MLDR
 
 Ba lượt full dùng cùng checkpoint BGE-M3 và giới hạn 8192 token mỗi tài liệu. Bảng ghi nDCG@10 trên tập test theo dạng **kết quả tái lập / kết quả paper**, trên thang 0–100. [Paper v5, Table 3](https://arxiv.org/html/2402.03216v5#S4.T3)

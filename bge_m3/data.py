@@ -1,15 +1,17 @@
-"""Load the local MLDR corpus and check its query and qrels coverage."""
+"""Load a local retrieval corpus and check its query and qrels coverage."""
 
 import json
 from collections.abc import Iterator
 from pathlib import Path
 
 LANGUAGES = ("fr", "hi", "ko")
+MUPLER_LANGUAGES = ("el", "en", "es", "fi", "fr", "it", "lt", "lv", "nl", "pl", "pt", "sk", "sl", "sv")
+SUPPORTED_LANGUAGES = set(LANGUAGES) | set(MUPLER_LANGUAGES)
 SPLITS = ("dev", "test")
 
 
 def _records(
-    path: Path, id_field: str, text_field: str, prefix: str
+    path: Path, id_field: str, text_field: str, prefix: str, languages=SUPPORTED_LANGUAGES
 ) -> Iterator[tuple[str, str, str]]:
     seen = set()
     with path.open(encoding="utf-8") as source:
@@ -28,7 +30,7 @@ def _records(
             if (
                 len(parts) != 3
                 or parts[0] != prefix
-                or parts[1] not in LANGUAGES
+                or parts[1] not in languages
                 or not parts[2]
                 or any(char.isspace() for char in record_id)
             ):
@@ -43,7 +45,7 @@ def _records(
 
 def iter_docs(root: Path, lang: str) -> Iterator[tuple[str, str]]:
     """Stream document IDs and text for one language in corpus order."""
-    if lang not in LANGUAGES:
+    if lang not in SUPPORTED_LANGUAGES:
         raise ValueError(f"Unsupported language: {lang}")
     for row_lang, docid, text in _records(root / "corpus.jsonl", "docid", "text", "doc"):
         if row_lang == lang:
@@ -52,7 +54,7 @@ def iter_docs(root: Path, lang: str) -> Iterator[tuple[str, str]]:
 
 def queries(root: Path, lang: str, split: str) -> dict[str, str]:
     """Load query text for one language and split."""
-    if lang not in LANGUAGES:
+    if lang not in SUPPORTED_LANGUAGES:
         raise ValueError(f"Unsupported language: {lang}")
     if split not in SPLITS:
         raise ValueError(f"Unsupported split: {split}")
@@ -88,18 +90,18 @@ def _check_qrels(path: Path, query_ids: set[str], doc_ids: set[str]) -> None:
         raise ValueError(f"{path}: no judgments")
 
 
-def validate(root: Path) -> dict:
-    """Check all six qrels files and return corpus and query counts."""
-    doc_ids = {lang: set() for lang in LANGUAGES}
-    for lang, docid, _ in _records(root / "corpus.jsonl", "docid", "text", "doc"):
+def validate(root: Path, *, languages=LANGUAGES, splits=SPLITS) -> dict:
+    """Check the dataset's qrels files and return corpus and query counts."""
+    doc_ids = {lang: set() for lang in languages}
+    for lang, docid, _ in _records(root / "corpus.jsonl", "docid", "text", "doc", doc_ids):
         doc_ids[lang].add(docid)
 
     query_counts = {}
-    for split in SPLITS:
-        query_ids = {lang: set() for lang in LANGUAGES}
-        for lang, qid, _ in _records(root / f"{split}.jsonl", "query_id", "query", "q"):
+    for split in splits:
+        query_ids = {lang: set() for lang in languages}
+        for lang, qid, _ in _records(root / f"{split}.jsonl", "query_id", "query", "q", query_ids):
             query_ids[lang].add(qid)
-        for lang in LANGUAGES:
+        for lang in languages:
             path = root / "qrels" / f"qrels.mldr-v1.0-{lang}-{split}.tsv"
             _check_qrels(path, query_ids[lang], doc_ids[lang])
         query_counts[split] = {lang: len(ids) for lang, ids in query_ids.items()}
