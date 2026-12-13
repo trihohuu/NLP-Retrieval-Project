@@ -200,7 +200,7 @@ Chạy cùng pipeline trên MuPLeR (`eherra/MuPLeR-retrieval`, 14 ngôn ngữ, c
 1. **Tải snapshot** (lệnh tải do người dùng tự chạy):
 
    ```
-   huggingface-cli download eherra/MuPLeR-retrieval --repo-type dataset --revision 5b011e904f56d91e6ee8855000f4496bacf0d0b5 --local-dir <SRC>
+   hf download eherra/MuPLeR-retrieval --repo-type dataset --revision 5b011e904f56d91e6ee8855000f4496bacf0d0b5 --local-dir <SRC>
    ```
 
 2. **Chuyển sang layout `clean_data`** (không có `dev.jsonl`):

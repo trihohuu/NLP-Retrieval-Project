@@ -1,0 +1,72 @@
+{
+  "el": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "en": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "es": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "fi": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "fr": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "it": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "lt": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "lv": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "nl": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "pl": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "pt": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "sk": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "sl": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  },
+  "sv": {
+    "w": 0.001,
+    "fixed": true,
+    "source": "MLDR dev (mgte/results/w_selection_id.json)"
+  }
+}

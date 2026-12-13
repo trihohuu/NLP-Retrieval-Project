@@ -1,0 +1,76 @@
+{
+  "repo": "eherra/MuPLeR-retrieval",
+  "revision": "5b011e904f56d91e6ee8855000f4496bacf0d0b5",
+  "langs": {
+    "el": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "en": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "es": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "fi": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "fr": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "it": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "lt": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "lv": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "nl": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "pl": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "pt": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "sk": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "sl": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    },
+    "sv": {
+      "docs": 10000,
+      "queries": 200,
+      "qrels": 200
+    }
+  }
+}

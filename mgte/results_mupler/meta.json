@@ -1,0 +1,167 @@
+{
+  "base_model": "Alibaba-NLP/gte-multilingual-base",
+  "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+  "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+  "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+  "legacy_remote_code": false,
+  "transformers": "5.18.0",
+  "torch": "2.11.0+cu130",
+  "gpu": "Tesla T4",
+  "created_at": "2026-12-12T17:53:14.356511+00:00",
+  "encode_meta": {
+    "el": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:20:35.920241+00:00"
+    },
+    "en": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:21:14.709881+00:00"
+    },
+    "es": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:22:00.346870+00:00"
+    },
+    "fi": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:22:49.095146+00:00"
+    },
+    "fr": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:23:40.072490+00:00"
+    },
+    "it": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:24:26.156872+00:00"
+    },
+    "lt": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:25:13.393511+00:00"
+    },
+    "lv": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:26:00.349687+00:00"
+    },
+    "nl": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:26:47.928377+00:00"
+    },
+    "pl": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:27:36.134468+00:00"
+    },
+    "pt": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:28:22.562556+00:00"
+    },
+    "sk": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:29:10.744894+00:00"
+    },
+    "sl": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:29:55.640794+00:00"
+    },
+    "sv": {
+      "base_model": "Alibaba-NLP/gte-multilingual-base",
+      "base_revision": "6dde5e2ebcac02a5459a3cf310346901fa1dc8ff",
+      "reranker_model": "Alibaba-NLP/gte-multilingual-reranker-base",
+      "reranker_revision": "9ba3cad4568fc0c9299265c963d1eb11df23840d",
+      "legacy_remote_code": false,
+      "transformers": "5.18.0",
+      "torch": "2.11.0+cu130",
+      "gpu": "Tesla T4",
+      "created_at": "2026-12-12T15:30:40.785057+00:00"
+    }
+  }
+}
