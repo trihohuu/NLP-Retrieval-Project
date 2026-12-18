@@ -8,23 +8,65 @@ Tái lập giai đoạn **Unified Fine-tuning** của **BGE-M3** ([M3-Embedding,
 
 ---
 
-## 1. Cấu hình thí nghiệm đã khóa (`l4_600_20261218_main`)
+## 1. Yêu cầu hệ thống & Phiên bản ghim cứng (Setup Environment)
+
+- **Python**: `>= 3.10` (thực nghiệm chạy trên Python `3.10.12`).
+- **Phần cứng**:
+  - **Huấn luyện + Đánh giá**: GPU NVIDIA CUDA (đã chạy nghiệm thu trên **Google Colab NVIDIA L4 24 GB**, `bf16` khi train, `fp16` + SDPA khi eval; RAM hệ thống `>= 16 GB`, khuyến nghị `>= 32 GB`; dung lượng đĩa trống `>= 25 GB`). Với GPU `16 GB` (như T4), chạy kèm `--fp16 --sub-batch-size 1`.
+  - **Kiểm tra unit test & bootstrap kết quả**: chỉ cần **CPU**, không cần GPU.
+- **Các phiên bản & revision được ghim cứng**:
+  - `FlagEmbedding`: commit [`897baa67c0ffddbfccf4e6776ff55310d67809d4`](https://github.com/FlagOpen/FlagEmbedding/tree/897baa67c0ffddbfccf4e6776ff55310d67809d4)
+  - Checkpoint khởi tạo: `BAAI/bge-m3-unsupervised` @ `46f03bc86361cf88102b0b517b36c8259f2946b1`
+  - Tập dữ liệu: `Shitao/MLDR` @ `d67138e705d963e346253a80e59676ddb418810a`
+  - Thư viện chính (`requirements-colab.txt` / `requirements.txt`): `huggingface_hub>=0.23.0,<1.0.0`, `transformers>=4.40.0,<5.0.0`, `datasets>=2.18.0,<4.0.0`, `accelerate>=0.29.0,<2.0.0`, `numpy>=1.26.0,<3.0.0`, `scipy>=1.11.0,<2.0.0`, `tqdm>=4.66.0`.
+
+### Setup trên Google Colab (Khuyên dùng — khớp 100% môi trường chạy thật)
+Notebook [`notebooks/04_l4_600.ipynb`](notebooks/04_l4_600.ipynb) tự động xử lý phần cài đặt môi trường trong **Cell 2**:
+1. Chọn **Runtime → Change runtime type → L4 GPU** (24 GB).
+2. Mount Google Drive tại `/content/drive/MyDrive/BGE-M3` để lưu checkpoint/cache phòng ngắt phiên.
+3. Nếu chưa có bản `repo` trên Drive, Cell 2 tự `git clone --depth 1 https://github.com/trihohuu/NLP-Retrieval-Project.git` vào `/content/NLP-Retrieval-Project` và trỏ `WORK_DIR` vào `bge_m3_finetune/`.
+4. Cài `FlagEmbedding@897baa67` bằng `--no-deps` (giữ nguyên PyTorch CUDA có sẵn của Colab, tránh xung đột phiên bản CUDA/cuDNN) và cài gói nội bộ `pip install -q --no-deps -e .`:
+   ```bash
+   pip install -q --no-deps git+https://github.com/FlagOpen/FlagEmbedding.git@897baa67c0ffddbfccf4e6776ff55310d67809d4
+   pip install -q --no-deps -e .
+   ```
+5. Chạy toàn bộ kiểm thử trong `tests/` trước khi tải dữ liệu hoặc chạy pilot.
+
+### Setup trên máy Linux GPU độc lập (CLI)
+```bash
+git clone https://github.com/trihohuu/NLP-Retrieval-Project.git
+cd NLP-Retrieval-Project/bge_m3_finetune
+
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+pip install --no-deps -e .
+
+# Kiểm tra GPU và gói cài đặt
+python -c "import torch, transformers, FlagEmbedding, bge_m3_repro; print('CUDA:', torch.cuda.is_available(), '| Torch:', torch.__version__, '| Transformers:', transformers.__version__)"
+
+# Chạy toàn bộ unit & integration test (gồm cả test PyTorch + FlagEmbedding)
+PYTHONPATH=src python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+---
+
+## 2. Cấu hình thí nghiệm đã khóa (`l4_600_20261218_main`)
 
 | Thành phần | Giá trị |
 |---|---|
-| **Khởi tạo** | `BAAI/bge-m3-unsupervised` (revision `46f03bc86361cf88102b0b517b36c8259f2946b1`), khởi tạo mới `sparse_linear` và `colbert_linear` |
-| **FlagEmbedding** | Commit `897baa67c0ffddbfccf4e6776ff55310d67809d4` |
+| **Khởi tạo** | `BAAI/bge-m3-unsupervised` (`46f03bc86361cf88102b0b517b36c8259f2946b1`), khởi tạo mới `sparse_linear` và `colbert_linear` |
 | **Dữ liệu train** | `Shitao/MLDR` (`d67138e705d963e346253a80e59676ddb418810a`), `4.800` query đã lọc rò rỉ (`1.600`/tiếng `hi`, `ko`, `fr`), `manifest_sha256: 3e144bc9708c95edfaa8e092dddc5ac15e379b5288497263b81f392343abb466` |
 | **Negative / query** | `7` negative cố định + `1` positive (`train_group_size = 8`) + in-batch negatives (`2` query cùng tiếng × `8` passage = `16` passage/forward) |
 | **Batch & Độ dài train** | `per_device_train_batch_size = 2`, `gradient_accumulation_steps = 4` (**8 query/update**), `sub_batch_size = 2`, `query_max_len = 512`, `passage_max_len = 512` |
 | **Lịch tối ưu** | AdamW (`lr = 1e-5`, `weight_decay = 0.01`, `clip_norm = 1.0`, `temperature = 0.02`), `total_updates = 600`, `warmup_ratio = 0.08` (**48** bước), `split_ratio = 0.35` (**210** bước chung) |
 | **Loss & Trọng số** | $E = D + 0.3\,S + M$; $L_0 = (\text{CE}_D + 0.1\,\text{CE}_S + \text{CE}_M + \text{CE}_E)/4$; $L_{\text{KD}} = (\text{KL}_D + 0.1\,\text{KL}_S + \text{KL}_M)/3$; **A**: $L_0$ (`0` SKD forward); **B50**: $0.5\,L_0 + 0.5\,L_{\text{KD}}$ (`1.560` SKD forward) |
 | **Giao thức Eval** | MLDR `dev` (`600` query = `200`/tiếng, tách cố định `100` chọn + `100` kiểm tra/tiếng, `dev_split_sha256: ff879286eef83baaf17c754bc5fa4bd050369511de1e3de0069cc0adf792bb42`), `query_max_len = 512`, `doc_max_len = 8.192`, `Hybrid All = 0.15 D + 0.50 S_raw + 0.35 M` trên Dense top-200 |
-| **GPU & Độ chính xác** | Google Colab **NVIDIA L4** (`22.03 GiB` VRAM), `bf16` + gradient checkpointing (train), `fp16` + SDPA (eval) |
 
 ---
 
-## 2. Kết quả đã kiểm chứng (`results/l4_600_20261218_main/`)
+## 3. Kết quả đã kiểm chứng (`results/l4_600_20261218_main/`)
 
 Toàn bộ log, cấu hình, điểm từng query và báo cáo gốc nằm tại [`results/l4_600_20261218_main/report.md`](results/l4_600_20261218_main/report.md).
 
@@ -45,17 +87,29 @@ Toàn bộ log, cấu hình, điểm từng query và báo cáo gốc nằm tạ
 
 ---
 
-## 3. Hướng dẫn Reproduce bằng Notebook (Google Colab)
+## 4. Hướng dẫn Reproduce
 
-1. Mở trực tiếp notebook reproduction chính: **[`notebooks/04_l4_600.ipynb`](notebooks/04_l4_600.ipynb)** trên Google Colab (chọn **Runtime → Change runtime type → L4 GPU**, hoặc GPU tương thích >= 16 GB).
-2. Chạy lần lượt từ **Cell 1 → Cell 7**:
-   - **Cell 1–2**: Gắn Google Drive (`/content/drive/MyDrive/BGE-M3`), tự `git clone https://github.com/trihohuu/NLP-Retrieval-Project.git` (nếu chưa có sẵn bản trên Drive), cài đặt `FlagEmbedding@897baa67` (`--no-deps`), chạy toàn bộ unit/integration test (`tests/`), tự tải `Shitao/MLDR` (`d67138e7`) và tạo manifest 4.800 query sạch (`manifest_sha256: 3e144bc9...`) kèm khóa chia dev `dev_split_manifest.json` (`ff879286...`).
-   - **Cell 3 (Pilot)**: Đo tốc độ & VRAM hai nhánh (`sub_batch_size = 1` và `2`), kiểm tra tương đương loss/gradient với `FlagEmbedding` (`fp32_equivalence` + `bfloat16`), đo benchmark eval 2 lượt và khóa `U = 600`, `doc_max_len = 8.192`.
-   - **Cell 4 (Train)**: Huấn luyện `shared` (`1..210`), rồi tách `branch_a` (`211..600`) và `branch_b` (`211..600`), hỗ trợ tự động resume từ checkpoint trên Drive (`step_0150/0210/0300/0450/0600`).
-   - **Cell 5–7 (Eval & Report)**: Pre-tokenize MLDR `dev` ở `8.192` token, chạy streaming eval cả 3 tiếng `hi`, `ko`, `fr` (kiểm tra parity `compute_score <= 0.05`), kiểm tra đủ 600 query & top-200 Dense, và xuất `comparison_300_test.csv`, `comparison_600_all.csv`, `comparison_report.json`, `report.md` vào `MyDrive/BGE-M3/runs/l4_600_20261218/<RUN_ID>/`.
+### Cách A: Chạy Notebook trên Google Colab (Khuyên dùng)
+1. Mở [`notebooks/04_l4_600.ipynb`](notebooks/04_l4_600.ipynb) trên Google Colab (chọn GPU **L4**).
+2. Ở **Cell 1**, giữ nguyên cấu hình mặc định (`TOTAL_UPDATES = 600`, `WARMUP_RATIO = 0.08`, `SPLIT_RATIO = 0.35`, `LEARNING_RATE = 1e-5`, `BATCH_SIZE = 2`, `GRAD_ACCUM = 4`, `SKD_ALPHA = 0.50`, `WALL_CLOCK_BUDGET_HOURS = 12.0`).
+3. Chạy tuần tự **Cell 1 → Cell 7**:
+   - **Cell 1–2**: Gắn Drive, tự clone repo & cài env, chạy unit tests, tải `Shitao/MLDR`, tạo manifest 4.800 query sạch và khóa `dev_split_manifest.json`.
+   - **Cell 3 (Pilot)**: Đo tốc độ train 2 nhánh (`sub_batch_size` 1 vs 2), kiểm tra tương đương loss/gradient với `FlagEmbedding` (`fp32_equivalence` + `bfloat16`), benchmark eval 2 lượt và khóa `U = 600`, `doc_max_len = 8.192`.
+   - **Cell 4 (Train)**: Huấn luyện `shared` (`1..210`), tách `branch_a` (`211..600`) và `branch_b` (`211..600`), tự resume từ checkpoint trên Drive nếu bị ngắt kết nối.
+   - **Cell 5–7 (Eval & Report)**: Pre-tokenize dev ở `8.192`, chạy streaming eval 3 tiếng `hi/ko/fr`, kiểm tra parity `compute_score <= 0.05`, kiểm tra đủ 600 query & top-200 Dense, xuất `comparison_300_test.csv`, `comparison_600_all.csv`, `comparison_report.json` và `report.md`.
 
-### Kiểm tra nhanh bảng số liệu & test từ máy CPU cục bộ (< 5 giây)
+### Cách B: Chạy CLI trên Linux GPU (từng bước hoặc tự động)
+Chạy trọn gói bằng [`scripts/reproduce_l4_600.py`](scripts/reproduce_l4_600.py):
+```bash
+# Kiểm tra cấu hình không cần GPU
+python scripts/reproduce_l4_600.py --dry-run
 
+# Chạy toàn bộ: tải MLDR -> tạo manifest -> train shared/A/B50 -> eval 8192 -> xuất report
+python scripts/reproduce_l4_600.py --work-dir runs/l4_600_repro
+```
+*(Nếu chạy trên GPU 16 GB như T4 không có BF16 gốc, thêm `--fp16 --sub-batch-size 1`.)*
+
+### Cách C: Kiểm tra nhanh bảng số liệu & test trên CPU (< 5 giây, không cần GPU)
 ```bash
 cd bge_m3_finetune
 PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py" -v

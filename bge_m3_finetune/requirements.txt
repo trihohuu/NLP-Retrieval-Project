@@ -1,0 +1,10 @@
+# Full runtime dependencies for standalone Linux GPU execution
+torch>=2.1.0
+FlagEmbedding @ git+https://github.com/FlagOpen/FlagEmbedding.git@897baa67c0ffddbfccf4e6776ff55310d67809d4
+huggingface_hub>=0.23.0,<1.0.0
+transformers>=4.40.0,<5.0.0
+datasets>=2.18.0,<4.0.0
+accelerate>=0.29.0,<2.0.0
+numpy>=1.26.0,<3.0.0
+scipy>=1.11.0,<2.0.0
+tqdm>=4.66.0
