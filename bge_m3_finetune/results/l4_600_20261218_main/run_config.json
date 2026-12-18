@@ -1,0 +1,23 @@
+{
+  "run_id": "l4_600_20261218_main",
+  "started_at_vn": "2026-12-18T12:57:23.592818+07:00",
+  "gpu": "NVIDIA L4",
+  "vram_bytes": 23659151360,
+  "vram_gib": 22.034,
+  "host_mem_avail_gib": 50.44,
+  "manifest_path": "tier_target/train_manifest.jsonl",
+  "manifest_sha256": "3e144bc9708c95edfaa8e092dddc5ac15e379b5288497263b81f392343abb466",
+  "dev_split_sha256": "ff879286eef83baaf17c754bc5fa4bd050369511de1e3de0069cc0adf792bb42",
+  "total_updates": 600,
+  "warmup_ratio": 0.08,
+  "split_ratio": 0.35,
+  "learning_rate": 1e-05,
+  "query_max_len": 512,
+  "passage_max_len": 512,
+  "batch_size": 2,
+  "grad_accum": 4,
+  "skd_alpha": 0.5,
+  "checkpoint_interval": 150,
+  "remaining_cu": null,
+  "cu_per_hour": null
+}

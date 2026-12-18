@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bge-m3-repro"
+version = "0.1.0"
+description = "Controlled reproduction of BGE-M3 Unified Fine-tuning with and without SKD on MLDR"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]

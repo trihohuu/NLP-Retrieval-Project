@@ -1,0 +1,53 @@
+{
+  "branch_a": {
+    "dtype": "torch.bfloat16",
+    "precision": "bf16",
+    "skd_alpha": 0.0,
+    "losses": [
+      0.21583792474120855,
+      1.006347045302391,
+      0.29955796152353287,
+      1.7209569811820984,
+      0.6904064081609249,
+      1.0977523103356361
+    ],
+    "finite_losses": true,
+    "all_grads_finite": true,
+    "sparse_head_has_grad": true,
+    "colbert_head_has_grad": true,
+    "measured_p50_sec": 6.223274495999931,
+    "measured_max_sec": 6.351491526000018,
+    "peak_allocated_gib": 11.745152473449707,
+    "peak_reserved_gib": 13.5703125,
+    "total_vram_gib": 22.0343017578125,
+    "reserved_vram_pct": 61.587213650591394,
+    "skd_active_forwards": 0,
+    "checkpoint_save_and_sync_sec": 81.78362299599985,
+    "checkpoint_size_bytes": 6834769116,
+    "checkpoint_reload_ok": true
+  },
+  "branch_b": {
+    "dtype": "torch.bfloat16",
+    "precision": "bf16",
+    "skd_alpha": 0.0,
+    "losses": [
+      0.21583792474120855,
+      1.006347045302391,
+      0.29616316594183445,
+      1.728444755077362,
+      0.7146986126899719,
+      1.082871999591589
+    ],
+    "finite_losses": true,
+    "all_grads_finite": true,
+    "sparse_head_has_grad": true,
+    "colbert_head_has_grad": true,
+    "measured_p50_sec": 6.258471173000089,
+    "measured_max_sec": 6.534102434000033,
+    "peak_allocated_gib": 11.745244026184082,
+    "peak_reserved_gib": 12.876953125,
+    "total_vram_gib": 22.0343017578125,
+    "reserved_vram_pct": 58.44048641311875,
+    "skd_active_forwards": 24
+  }
+}
