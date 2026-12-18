@@ -4,7 +4,7 @@
 
 BGE-M3 đạt nDCG@10 trung bình **89.06 Dense**, **76.59 Sparse** và **86.01 Hybrid** trên tập test của 14 ngôn ngữ. Dense dẫn đầu ở 13 ngôn ngữ. Hybrid dẫn đầu ở tiếng Hà Lan (92.92 so với 92.62). [Bảng điểm theo ngôn ngữ](results_mupler/results.md) · [Metrics đầy đủ](results_mupler/metrics.json) · [Cấu hình và phiên bản dữ liệu](results_mupler/manifest.json)
 
-Import [notebook BGE-M3 trên MuPLeR](notebook/BGE-M3-MuPLeR-Kaggle.ipynb) vào Kaggle, bật Internet và chọn GPU T4. Notebook có sẵn code và tự tải cùng revision MuPLeR mà [mGTE](../mgte/README.md#11-mupler) dùng.
+Import [notebook BGE-M3 trên MuPLeR](notebook/BGE-M3-MuPLeR-Kaggle.ipynb) vào Kaggle, bật Internet và chọn GPU T4. Notebook có sẵn code và tự tải cùng revision MuPLeR mà [mGTE](../mgte/README.md#11-mupler) dùng. Chọn `RUN_MODE = "full"`, `DOCUMENT_BATCH_SIZE = 32`, `QUERY_BATCH_SIZE = 32` như cấu hình của [lượt chạy tham chiếu](results_mupler/manifest.json), rồi Save Version → Save & Run All. ZIP có tên `bge-m3-mupler-full-<timestamp>-<id>.zip` được tạo trong `/kaggle/working` và chứa các ranking, score, metrics và manifest.
 
 Để chạy bằng CLI, dùng các lệnh sau từ thư mục gốc repo trong môi trường BGE-M3 đã cài ở dưới.
 
@@ -16,10 +16,12 @@ python -I mgte/mupler.py --src bge_m3/artifacts/mupler/source \
   --out bge_m3/artifacts/mupler/data
 python bge_m3/run.py --dataset mupler --data bge_m3/artifacts/mupler/data \
   --checkpoint-cache bge_m3/artifacts/models --cache-dir bge_m3/artifacts/mupler/cache \
-  --runs-dir bge_m3/artifacts/mupler/runs --document-batch-size 8 --query-batch-size 4
+  --runs-dir bge_m3/artifacts/mupler/runs --document-batch-size 32 --query-batch-size 32
 ```
 
 Chế độ này mặc định chạy test trên 14 ngôn ngữ. Hybrid dùng trọng số BGE-M3 đã dùng cho MLDR (0.2 dense, 0.8 sparse). Mỗi lượt ghi `metrics.json` và `manifest.json`, kèm ranking dense, sparse và hybrid theo ngôn ngữ. Có thể thêm `--languages en --smoke` để kiểm tra pipeline trên một mẫu nhỏ trước.
+
+Thư mục output của CLI có dạng `bge_m3/artifacts/mupler/runs/full-<timestamp>-<id>/`. Giảm batch size nếu GPU không đủ bộ nhớ. Giữ lại score top-1000 và qrels để chạy phân tích trọng số ở cuối README.
 
 ## Kết quả MLDR
 
@@ -50,6 +52,14 @@ Import [kaggle_run.ipynb](notebook/kaggle_run.ipynb) vào Kaggle. Chọn `RUN_MO
 
 Tạo Kaggle Notebook trống, bật Internet và chọn GPU. Gắn một private Dataset có thư mục dự án. Giữ `bge_m3/`, `clean_data/` và `loadDF_and_gradeYpred.ipynb` cạnh nhau. Giải nén hoặc chép vào `/kaggle/working` để cache và kết quả ghi được.
 
+Từ thư mục gốc repo trên Windows, chạy `git lfs pull` để tải corpus thật và đóng gói input theo hướng dẫn trong notebook:
+
+```powershell
+tar.exe -a -c -f bge-m3-kaggle.zip --exclude=bge_m3/artifacts --exclude=bge_m3/.venv --exclude=__pycache__ bge_m3 clean_data loadDF_and_gradeYpred.ipynb
+```
+
+Upload ZIP vào Kaggle Dataset và gắn bằng Add Input. Bật `INSTALL_ENV = True`; notebook tự chuẩn bị Python và JDK. Để tái lập đủ MLDR, chạy `full` lần lượt với `LANGUAGE = "hi"`, `"ko"`, `"fr"`, giữ batch size tài liệu 1, query 32 như manifest gốc. Mỗi lượt xuất `bge-m3-<lang>-full-<timestamp>-<id>.zip` trong `/kaggle/working`.
+
 Chạy các đoạn Bash dưới đây trong cell bắt đầu bằng `%%bash`. Thay `/kaggle/working/NLP-Retrieval-Project` nếu bạn đặt dự án ở đường dẫn khác.
 
 ```bash
@@ -59,16 +69,17 @@ java -version
 nvidia-smi
 ```
 
-Plan pin Python 3.11.11 và OpenJDK 21.0.6. Chuẩn bị môi trường riêng có hai phiên bản này. Trong ví dụ dưới, đặt đường dẫn JDK 21 qua `JAVA_HOME` nếu Java mặc định của notebook khác phiên bản.
+Các lượt MLDR và MuPLeR đã lưu dùng Python 3.11.11, OpenJDK 21.0.6, PyTorch `2.5.1+cu121` (bản build CUDA 12.1), Transformers `4.46.3`, FlagEmbedding `1.3.5` @ `d04f7989eeec2c6db4ead7c77ddef656f9c9d3aa` và Pyserini `0.44.0`. Các phiên bản lấy từ manifest của [MLDR](artifacts/french/runs/full-20261204T084947-5f9de3cc/manifest.json) và [MuPLeR](results_mupler/manifest.json). Phiên bản NVIDIA driver của các lượt gốc chưa được lưu. Checkpoint `BAAI/bge-m3` @ `5617a9f61b028005a4858fdac845db406aefb181` được ghim trong [`encode.py`](encode.py); tài liệu và query giới hạn lần lượt 8192 và 512 token. Chuẩn bị môi trường riêng có đúng Python/JDK; đặt `JAVA_HOME` và `PATH` tới JDK 21 nếu cần.
 
 ```bash
 cd /kaggle/working/NLP-Retrieval-Project/bge_m3
 python3.11 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt  # FlagEmbedding @ d04f7989eeec2c6db4ead7c77ddef656f9c9d3aa
 .venv/bin/python -m pip check
 mkdir -p artifacts
 .venv/bin/python -m pip freeze > artifacts/environment.lock.txt
-.venv/bin/python -c 'import torch, faiss, pyserini; print(torch.__version__, torch.cuda.get_device_name(0), faiss.__version__)'
+.venv/bin/python -c "import json; from importlib.metadata import distribution; commit = json.loads(distribution('FlagEmbedding').read_text('direct_url.json'))['vcs_info']['commit_id']; assert commit == 'd04f7989eeec2c6db4ead7c77ddef656f9c9d3aa', commit; print('FlagEmbedding commit:', commit)"
+.venv/bin/python -c 'import torch, transformers, faiss, pyserini; print(torch.__version__, transformers.__version__, torch.version.cuda, torch.cuda.get_device_name(0), faiss.__version__)'
 ```
 
 Nếu dùng JDK hoặc Python riêng, giữ cùng đường dẫn môi trường cho mọi cell. Cấu hình commit và checkpoint đã được pin trong `requirements.txt` và `encode.py`.
@@ -118,7 +129,37 @@ ZIP lượt full Hindi tải từ Kaggle nằm tại `bge_m3/artifacts/artifacts
 - `<split>/<lang>/<mode>.json` chứa mapping query ID sang danh sách document ID dùng cho notebook chấm điểm chung.
 - `<mode>.scores.jsonl.gz` chứa một dòng cho mỗi hit, gồm rank, điểm cuối và điểm thành phần dense/sparse.
 - `metrics.json` có bốn metric theo ngôn ngữ và split. Macro ba ngôn ngữ xuất hiện khi cùng lượt chạy có đủ ba ngôn ngữ.
-- `paper-comparison.md` báo cáo nDCG@10 test và Delta so với Table 3 v5 cho lượt đầy đủ ở 8192 token.
+- `paper-comparison.md` báo cáo nDCG@10 test và Δ = kết quả thực nghiệm − kết quả paper Table 3 v5 cho lượt đầy đủ ở 8192 token. Δ được tính từ điểm thực nghiệm chưa làm tròn, rồi hiển thị với hai chữ số thập phân.
 - `manifest.json` ghi revision, precision, hash dữ liệu và trạng thái complete hoặc partial.
 
 Tùy chọn sau baseline. Chạy Hindi dev lần lượt với `--document-max-length 512` và `2048`, rồi lấy kết quả 8192 từ baseline. Mỗi độ dài có cache corpus riêng. Query luôn giới hạn ở 512 token.
+
+## Hybrid Weight Sensitivity tiếng Pháp
+
+Script [`hybrid_weight_sensitivity.py`](hybrid_weight_sensitivity.py) đánh giá lại tập test `fr` của MLDR và MuPLeR từ **Dense/Sparse top-1000 đã lưu**, duyệt α = 0.1–0.9, bước 0.1. Fusion dùng `α × dense_score + (1 − α) × (sparse_impact / 10000)`, giữ cách gộp ứng viên và evaluator hiện tại. Script kiểm tra hash qrels và đối chiếu ranking, metrics ở α = 0.2 với manifest gốc.
+
+- MLDR: score tiếng Pháp đã có trong `artifacts/french/runs/full-20261204T084947-5f9de3cc/` của repo.
+- MuPLeR: cần ZIP kết quả full gốc hoặc thư mục run đã tạo bằng CLI ở trên. Thư mục `results_mupler/` trong Git chỉ chứa metrics, manifest và bảng điểm. Giải nén ZIP gốc vào `bge_m3/artifacts/mupler/runs/full-20261213T100400-f64fd49b/` nếu chưa có, hoặc trỏ `--mupler-run` vào lượt chạy tương ứng. Mỗi run phải có `test/fr/{dense,sparse}.scores.jsonl.gz`, các ranking JSON và `manifest.json`.
+- Qrels MLDR lấy từ `clean_data/qrels`; qrels MuPLeR từ `bge_m3/artifacts/mupler/data/qrels` sau bước chuyển đổi dữ liệu ở đầu README. Nếu chỉ cần khôi phục qrels tiếng Pháp, có thể dùng `--include 'fr-*/test-*.parquet'` khi tải và `--langs fr` khi chuyển đổi vào thư mục dữ liệu riêng.
+
+Nếu có ZIP gốc trong thư mục repo và chưa giải nén, có thể dùng `python -m zipfile -e bge-m3-mupler-full-20261213T100400-f64fd49b.zip bge_m3/artifacts/mupler/runs/full-20261213T100400-f64fd49b`.
+
+Chạy từ thư mục gốc repo, trong môi trường Python có Matplotlib. Ví dụ với ZIP gốc đã được giải nén và MuPLeR đã chuyển đổi:
+
+```bash
+python -m pip install matplotlib
+python bge_m3/hybrid_weight_sensitivity.py \
+  --mupler-run bge_m3/artifacts/mupler/runs/full-20261213T100400-f64fd49b \
+  --mupler-qrels bge_m3/artifacts/mupler/data/qrels \
+  --output bge_m3/artifacts/hybrid_sensitivity_rerun
+```
+
+Nếu dùng score MLDR khác, truyền thêm `--mldr-run`; nếu thiếu score hoặc qrels, script báo lỗi. Chọn thư mục output mới cho mỗi lượt.
+
+| α | MLDR nDCG@10 | MuPLeR nDCG@10 |
+|---:|---:|---:|
+| 0.2 (gốc) | 84.26 | 80.48 |
+| 0.3 | 84.26 | 83.52 |
+| 0.6 | 82.30 | 87.29 |
+
+MuPLeR tăng 6.80 điểm khi α từ 0.2 lên 0.6. MLDR ổn định ở khoảng α = 0.2–0.4. Kết luận về độ nhạy trọng số giới hạn ở test tiếng Pháp của hai dataset. [CSV đầy đủ](results_hybrid_sensitivity/sensitivity.csv) · [Biểu đồ](results_hybrid_sensitivity/sensitivity.png) · [Project summary](../docs/project_summary.md)

@@ -10,7 +10,7 @@ Tái lập giai đoạn **Unified Fine-tuning** của **BGE-M3** ([M3-Embedding,
 
 ## 1. Yêu cầu hệ thống & Phiên bản ghim cứng (Setup Environment)
 
-- **Python**: `>= 3.10` (thực nghiệm chạy trên Python `3.10.12`).
+- **Python**: `>= 3.10` theo [`pyproject.toml`](pyproject.toml).
 - **Phần cứng**:
   - **Huấn luyện + Đánh giá**: GPU NVIDIA CUDA (đã chạy nghiệm thu trên **Google Colab NVIDIA L4 24 GB**, `bf16` khi train, `fp16` + SDPA khi eval; RAM hệ thống `>= 16 GB`, khuyến nghị `>= 32 GB`; dung lượng đĩa trống `>= 25 GB`). Với GPU `16 GB` (như T4), chạy kèm `--fp16 --sub-batch-size 1`.
   - **Kiểm tra unit test & bootstrap kết quả**: chỉ cần **CPU**, không cần GPU.
@@ -20,7 +20,9 @@ Tái lập giai đoạn **Unified Fine-tuning** của **BGE-M3** ([M3-Embedding,
   - Tập dữ liệu: `Shitao/MLDR` @ `d67138e705d963e346253a80e59676ddb418810a`
   - Thư viện chính (`requirements-colab.txt` / `requirements.txt`): `huggingface_hub>=0.23.0,<1.0.0`, `transformers>=4.40.0,<5.0.0`, `datasets>=2.18.0,<4.0.0`, `accelerate>=0.29.0,<2.0.0`, `numpy>=1.26.0,<3.0.0`, `scipy>=1.11.0,<2.0.0`, `tqdm>=4.66.0`.
 
-### Setup trên Google Colab (Khuyên dùng — khớp 100% môi trường chạy thật)
+Các file requirements ghim revision FlagEmbedding và quy định khoảng phiên bản cho dependency. Colab dùng PyTorch CUDA có sẵn. [`run_config.json`](results/l4_600_20261218_main/run_config.json) và [`train_telemetry.json`](results/l4_600_20261218_main/logs/train_telemetry.json) xác nhận NVIDIA L4 và BF16 khi train nhưng chưa lưu phiên bản Python/PyTorch/Transformers/CUDA cụ thể của lượt này. Dùng lệnh kiểm tra môi trường ở phần CLI để ghi nhớ các phiên bản cho lượt tái lập mới.
+
+### Setup trên Google Colab (Khuyên dùng — môi trường chạy tham chiếu)
 Notebook [`notebooks/04_l4_600.ipynb`](notebooks/04_l4_600.ipynb) tự động xử lý phần cài đặt môi trường trong **Cell 2**:
 1. Chọn **Runtime → Change runtime type → L4 GPU** (24 GB).
 2. Mount Google Drive tại `/content/drive/MyDrive/BGE-M3` để lưu checkpoint/cache phòng ngắt phiên.
@@ -40,11 +42,13 @@ cd NLP-Retrieval-Project/bge_m3_finetune
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-pip install -r requirements.txt
-pip install --no-deps -e .
+python -m pip install -r requirements.txt  # bao gồm FlagEmbedding @ 897baa67c0ffddbfccf4e6776ff55310d67809d4
+python -m pip install --no-deps -e .
 
-# Kiểm tra GPU và gói cài đặt
-python -c "import torch, transformers, FlagEmbedding, bge_m3_repro; print('CUDA:', torch.cuda.is_available(), '| Torch:', torch.__version__, '| Transformers:', transformers.__version__)"
+# Kiểm tra commit FlagEmbedding đã cài và GPU/runtime
+python -c "import json; from importlib.metadata import distribution; commit = json.loads(distribution('FlagEmbedding').read_text('direct_url.json'))['vcs_info']['commit_id']; assert commit == '897baa67c0ffddbfccf4e6776ff55310d67809d4', commit; print('FlagEmbedding commit:', commit)"
+python -c "import sys, torch, transformers, FlagEmbedding, bge_m3_repro; print('Python:', sys.version.split()[0], 'PyTorch:', torch.__version__, 'Transformers:', transformers.__version__, 'CUDA build:', torch.version.cuda, 'CUDA available:', torch.cuda.is_available())"
+nvidia-smi
 
 # Chạy toàn bộ unit & integration test (gồm cả test PyTorch + FlagEmbedding)
 PYTHONPATH=src python -m unittest discover -s tests -p "test_*.py" -v
@@ -64,6 +68,8 @@ PYTHONPATH=src python -m unittest discover -s tests -p "test_*.py" -v
 | **Loss & Trọng số** | $E = D + 0.3\,S + M$; $L_0 = (\text{CE}_D + 0.1\,\text{CE}_S + \text{CE}_M + \text{CE}_E)/4$; $L_{\text{KD}} = (\text{KL}_D + 0.1\,\text{KL}_S + \text{KL}_M)/3$; **A**: $L_0$ (`0` SKD forward); **B50**: $0.5\,L_0 + 0.5\,L_{\text{KD}}$ (`1.560` SKD forward) |
 | **Giao thức Eval** | MLDR `dev` (`600` query = `200`/tiếng, tách cố định `100` chọn + `100` kiểm tra/tiếng, `dev_split_sha256: ff879286eef83baaf17c754bc5fa4bd050369511de1e3de0069cc0adf792bb42`), `query_max_len = 512`, `doc_max_len = 8.192`, `Hybrid All = 0.15 D + 0.50 S_raw + 0.35 M` trên Dense top-200 |
 
+**Quy trình tách nhánh.** `split_update = ceil(600 × 0.35) = 210`. Sau 210 optimizer update chung, cả Branch A và Branch B50 tiếp tục từ cùng checkpoint `shared/step_0210`, gồm trạng thái model, optimizer, scheduler và vị trí dữ liệu. Branch A dùng $L_0$, Branch B50 dùng $0.5 L_0 + 0.5 L_{KD}$ từ optimizer update 211 đến 600. Tổng cộng thực hiện $210 + 390 + 390 = 990$ update. Với 4 microbatch/update, telemetry kiểm chứng 0 SKD forward ở A và 1.560 SKD forward ở B50. Xem [`train_m3.py`](src/bge_m3_repro/train_m3.py) và [`train_telemetry.json`](results/l4_600_20261218_main/logs/train_telemetry.json).
+
 ---
 
 ## 3. Kết quả đã kiểm chứng (`results/l4_600_20261218_main/`)
@@ -81,6 +87,8 @@ Toàn bộ log, cấu hình, điểm từng query và báo cáo gốc nằm tạ
 | **Hybrid All** (chính) | nDCG@10 × 100 | **38.30** | **38.60** | **+0.30** | `[-1.27, +1.86]` |
 | **Dense Recall@200** | Recall@200 × 100 | 76.33 | 76.00 | -0.33 | `[-1.67, +1.00]` |
 
+Δ = B50 − A được tính trên điểm từng query trước khi lấy trung bình theo ngôn ngữ và macro, rồi mới làm tròn khi hiển thị. Ví dụ Dense có A = 41.20312975 và B50 = 41.24726218, nên Δ = +0.04413242 (hiển thị +0.04). Điểm gốc và khoảng tin cậy được lưu đầy đủ trong [`comparison_report.json`](results/l4_600_20261218_main/comparison_report.json).
+
 *(Trên toàn bộ **600 truy vấn dev** `dev_all_600`: Dense `40.76` vs `40.77` (`+0.01`), Sparse `8.27` vs `8.21` (`-0.06`), ColBERT `42.60` vs `42.30` (`-0.31`), Hybrid All `37.38` vs `38.11` (`+0.73`, 95% CI `[-0.54, +1.97]`).)*
 
 - **Thời gian chạy thực tế trên L4**: Train `990` update hết **`7.053,18 s` (~`1,96 giờ`)**; Eval `8.192` hết **`7.750,10 s` (~`2,15 giờ`)** cho A và **`7.768,48 s` (~`2,16 giờ`)** cho B50.
@@ -92,6 +100,8 @@ Toàn bộ log, cấu hình, điểm từng query và báo cáo gốc nằm tạ
 ### Cách A: Chạy Notebook trên Google Colab (Khuyên dùng)
 1. Mở [`notebooks/04_l4_600.ipynb`](notebooks/04_l4_600.ipynb) trên Google Colab (chọn GPU **L4**).
 2. Ở **Cell 1**, giữ nguyên cấu hình mặc định (`TOTAL_UPDATES = 600`, `WARMUP_RATIO = 0.08`, `SPLIT_RATIO = 0.35`, `LEARNING_RATE = 1e-5`, `BATCH_SIZE = 2`, `GRAD_ACCUM = 4`, `SKD_ALPHA = 0.50`, `WALL_CLOCK_BUDGET_HOURS = 12.0`).
+   - `SUB_BATCH_SIZE = 1`, `PROBE_SUB_BATCH_2 = True` là cấu hình đầu notebook. Pilot của lượt tham chiếu chọn `sub_batch_size = 2` và khóa `doc_max_len = 8192` (xem [pilot_decision.json](results/l4_600_20261218_main/pilot/pilot_decision.json)).
+   - Đặt `RUN_ID` mới cho lượt tái lập độc lập; dùng lại cùng ID nếu tiếp tục lượt chạy bị gián đoạn.
 3. Chạy tuần tự **Cell 1 → Cell 7**:
    - **Cell 1–2**: Gắn Drive, tự clone repo & cài env, chạy unit tests, tải `Shitao/MLDR`, tạo manifest 4.800 query sạch và khóa `dev_split_manifest.json`.
    - **Cell 3 (Pilot)**: Đo tốc độ train 2 nhánh (`sub_batch_size` 1 vs 2), kiểm tra tương đương loss/gradient với `FlagEmbedding` (`fp32_equivalence` + `bfloat16`), benchmark eval 2 lượt và khóa `U = 600`, `doc_max_len = 8.192`.
@@ -109,7 +119,14 @@ python scripts/reproduce_l4_600.py --work-dir runs/l4_600_repro
 ```
 *(Nếu chạy trên GPU 16 GB như T4 không có BF16 gốc, thêm `--fp16 --sub-batch-size 1`.)*
 
-### Cách C: Kiểm tra nhanh bảng số liệu & test trên CPU (< 5 giây, không cần GPU)
+### Output và checkpoint
+
+- Notebook lưu run trong `/content/drive/MyDrive/BGE-M3/runs/l4_600_20261218/<RUN_ID>/`; CLI lưu trong `--work-dir` (ví dụ `runs/l4_600_repro/`).
+- Checkpoint ở `checkpoints/shared/step_0210`, `checkpoints/branch_a/step_0600` và `checkpoints/branch_b/step_0600`. Kết quả theo query và tổng hợp theo nhánh nằm ở `eval/branch_a/`, `eval/branch_b/`.
+- `dev_split_manifest.json`, `comparison_300_test.csv`, `comparison_600_all.csv`, `comparison_report.json` và `report.md` nằm tại gốc thư mục run. Notebook còn lưu `pilot/pilot_decision.json` và các train log trong `logs/`.
+- [Bộ kết quả tham chiếu trong Git](results/l4_600_20261218_main/) chứa báo cáo, điểm per-query, cấu hình và telemetry. Checkpoint model được tạo trong quá trình huấn luyện.
+
+### Cách C: Kiểm tra lại bảng số liệu & test trên CPU (không cần GPU)
 ```bash
 cd bge_m3_finetune
 PYTHONPATH=src python3 -m unittest discover -s tests -p "test_*.py" -v
